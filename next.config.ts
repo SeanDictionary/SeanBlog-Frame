@@ -42,6 +42,7 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   typedRoutes: true,
   output: 'standalone',
+  allowedDevOrigins: ['127.0.0.1'],
   async headers() {
     return [
       {
