@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-03
+
 ### Added
 
 - 设置页新增「URL 跳转（301）」卡片：以 JSON 数组维护旧路径 → 新地址的永久跳转规则（站点设置 `redirectRules`，字段 `from` / `to` / `enabled` / `note`），由 `src/proxy.ts` 在请求进入路由前对前台 GET / HEAD 请求精确匹配并返回 301，忽略末尾斜杠、原始 query 自动透传，新地址支持站内路径与完整 http(s) 地址。保存时前后端双重校验（JSON 语法、旧路径重复、新旧相同、两两互跳死循环、`/admin` `/api` `/uploads` 保留前缀，错误精确到第几条），规则在 proxy 内做 30 秒 TTL 缓存。规则逻辑见 `src/lib/redirect-rules.ts`，加载见 `src/lib/services/redirect-service.ts`。
