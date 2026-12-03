@@ -10,6 +10,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- 设置页新增「URL 跳转（301）」卡片：以 JSON 数组维护旧路径 → 新地址的永久跳转规则（站点设置 `redirectRules`，字段 `from` / `to` / `enabled` / `note`），由 `src/proxy.ts` 在请求进入路由前对前台 GET / HEAD 请求精确匹配并返回 301，忽略末尾斜杠、原始 query 自动透传，新地址支持站内路径与完整 http(s) 地址。保存时前后端双重校验（JSON 语法、旧路径重复、新旧相同、两两互跳死循环、`/admin` `/api` `/uploads` 保留前缀，错误精确到第几条），规则在 proxy 内做 30 秒 TTL 缓存。规则逻辑见 `src/lib/redirect-rules.ts`，加载见 `src/lib/services/redirect-service.ts`。
+
 ### Changed
 
 - 统计总览页「访问来源地区」「访问系统」两张卡片与访问记录页列头统计弹窗的口径不一致：原先总览用 JS 内存聚合原始事件（`topValues`，country 为 NULL 记为「未知」、系统在读取时重新解析 UA），爬虫与「未采集 / 其他系统」哨兵值均被计入。现总览直接复用 `getAnalyticsFieldStats`（与 `/api/admin/analytics/field-stats` 同一逻辑：走落库派生列 groupBy、`isBot: false` 只计真人、排除 NULL / 未采集 / 其他哨兵值、含合计与百分比与爬虫单独计数），并移除 `topValues` 与两次全量事件拉取。同时将字段统计列表抽为可复用组件 `FieldStatsList`（支持 `limit` 指定只显示前 N 项），字段统计弹窗与总览卡片共用，保证两处展示同构。

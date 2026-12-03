@@ -142,7 +142,7 @@
 - `src/lib/auth.ts`：Auth.js 配置入口
 - `src/lib/auth.config.ts`：与会话策略 / provider 无关的基础配置，由 `auth.ts` 展开使用
 - `src/lib/auth.utils.ts`：`requireAdmin` / `isAdminAuthenticated` 等服务端工具函数
-- `src/proxy.ts`（Next.js 16 proxy，固定 Node.js runtime，直接复用 `auth.ts` 的完整 `auth`，因此 `session.user.id` 与后台一致）：保护 `/admin/*` 路径（检查 session，未登录跳转 `/login`，已登录打 `X-Robots-Tag: noindex`）。注意：使用 `src/app` 目录时 proxy 文件必须放在 `src/` 下，根目录的 `proxy.ts` 会被 Next 忽略
+- `src/proxy.ts`（Next.js 16 proxy，固定 Node.js runtime，直接复用 `auth.ts` 的完整 `auth`，因此 `session.user.id` 与后台一致）：保护 `/admin/*` 路径（检查 session，未登录跳转 `/login`，已登录打 `X-Robots-Tag: noindex`）；其余前台路径按站点设置 `redirectRules` 匹配旧路径并返回 301（见 `src/lib/redirect-rules.ts` 与 `src/lib/services/redirect-service.ts`）。注意：使用 `src/app` 目录时 proxy 文件必须放在 `src/` 下，根目录的 `proxy.ts` 会被 Next 忽略
 
 为什么不使用数据库 session？因为当前单管理员模式只需要二元后台鉴权，JWT session 策略足够表达“是否为已登录管理员”，也避免引入 Account / Session / VerificationToken 等额外表。
 

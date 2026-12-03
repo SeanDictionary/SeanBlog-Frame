@@ -488,7 +488,7 @@ Callout 样式有三层兜底链：后台 `calloutCustomCss`（此处编辑）�
 
 ## 12. 站点设置
 
-路径：`/admin/settings`。分三张卡片。
+路径：`/admin/settings`。分四张卡片。
 
 ### 12.1 站点信息
 
@@ -518,6 +518,30 @@ Callout 样式有三层兜底链：后台 `calloutCustomCss`（此处编辑）�
 - 页脚文字 `publicFooterText`：HTML，直接渲染。
 - 显示 RSS 链接 `publicFooterShowRss`：默认开。
 
+### 12.4 URL 跳转（301）
+
+- 跳转规则 `redirectRules`：JSON 数组，每行一条。用于迁移后把旧地址（如 WordPress 的 `/2023/01/xxx`）永久跳转到新地址，保留搜索引擎收录和外链。
+- 字段：
+
+  | 字段 | 必填 | 说明 |
+  |---|---|---|
+  | `from` | 是 | 旧路径，以 `/` 开头，不含域名、`?`、`#`；精确匹配，忽略末尾斜杠 |
+  | `to` | 是 | 新地址：站内路径或完整 `http(s)://` 地址；原 URL 的 query 会自动透传 |
+  | `enabled` | 否 | 默认 `true`，`false` 时规则保留但不生效 |
+  | `note` | 否 | 备注 |
+
+- 示例：
+
+  ```json
+  [
+    { "from": "/2023/01/hello-world", "to": "/articles/hello-world", "note": "WordPress 旧链接" },
+    { "from": "/old-about", "to": "https://example.com/about", "enabled": false }
+  ]
+  ```
+
+- 保存时前后端都会校验：JSON 语法、旧路径重复、新旧地址相同、两条规则互相跳转（死循环）、旧路径位于 `/admin` `/api` `/uploads` 下，错误会精确到第几条规则。最多 500 条。
+- 请求进入路由前即匹配，仅对 GET / HEAD 生效；保存后最多约 30 秒生效。
+
 > 活动主题 `activeTheme` 在主题页管理，不在此页编辑。
 
 ---
@@ -530,7 +554,7 @@ Callout 样式有三层兜底链：后台 `calloutCustomCss`（此处编辑）�
 
 - 查询参数：`rangeDays`（7 / 30 / 90 / 180，默认 30）、`trendGranularity`（day / week / month，默认 day）。
 - 左侧：全站访问趋势图（可切粒度）+ 最近访问记录（最新 20 条，精简表）。
-- 右侧：全站访问量（按时间段统计访问量 / 访客数）、文章统计 Top 10（按访问量）、访问来源地区 Top 5、访问系统 Top 5。
+- 右侧：全站访问量（按时间段统计访问量 / 访客数）、文章统计 Top 10（按访问量）、访问来源地区 Top 5、访问系统 Top 5。来源地区 / 系统卡片与访问记录页的列头统计弹窗同构（统计值 / 计数·合计 / 百分占比，不含爬虫与未采集数据）。
 - 趋势图三条线：访问量（蓝）、访问量不含爬虫（绿）、访客数（橙虚线）。悬停显示 tooltip。
 
 ### 13.2 访问记录

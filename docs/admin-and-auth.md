@@ -117,7 +117,7 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 ### 6.1 Proxy / Middleware 策略
 
 ```typescript
-// src/proxy.ts
+// src/proxy.ts（后台保护部分；前台 301 跳转部分见 6.3）
 import { NextResponse } from 'next/server'
 
 import { auth } from '@/lib/auth'
@@ -137,15 +137,16 @@ export default auth(async (request) => {
     return response
   }
 
+  // …前台路径：命中 redirectRules 时返回 301，否则放行
   return NextResponse.next()
 })
 
 export const config = {
-  matcher: ['/admin/:path*'],
+  matcher: ['/admin/:path*', '/((?!admin|api|uploads|_next).*)'],
 }
 ```
 
-> proxy 文件必须位于 `src/proxy.ts`（项目使用 `src/app`，根目录的 `proxy.ts` 不会被 Next.js 识别）。proxy 必须使用 `auth.ts` 导出的完整 `auth`：`session.user.id` 是在 `auth.ts` 的 `session` 回调里从 JWT 写入的，若用无回调的 `authConfig` 单独构造 `auth`，proxy 会把已登录管理员也判为未登录。`admin/layout.tsx` 另有服务端 `redirect('/login')` 兑底，但 `X-Robots-Tag` 只由 proxy 提供。
+> proxy 文件必须位于 `src/proxy.ts`（项目使用 `src/app`，根目录的 `proxy.ts` 不会被 Next.js 识别）。proxy 必须使用 `auth.ts` 导出的完整 `auth`：`session.user.id` 是在 `auth.ts` 的 `session` 回调里从 JWT 写入的，若用无回调的 `authConfig` 单独构造 `auth`，proxy 会把已登录管理员也判为未登录。`admin/layout.tsx` 另有服务端 `redirect('/login')` 兑底，但 `X-Robots-Tag` 与 6.3 的跳转只由 proxy 提供。
 
 ### 6.2 服务端管理员检查
 
@@ -173,6 +174,17 @@ export async function isAdminAuthenticated() {
 - `requireAdmin()` 在单管理员模式下只做 session 存在性检查
 - 不检查 role 字段，因为数据库不维护角色
 - 不实现 `requireEditor()` 或文章所有权检查
+
+### 6.3 前台 301 跳转
+
+proxy 的 matcher 同时覆盖除 `admin` / `api` / `uploads` / `_next` 外的所有路径。对 GET / HEAD 请求，proxy 读取站点设置 `redirectRules`（JSON 数组，后台「设置 → URL 跳转」维护），按路径精确匹配旧地址并返回 301：
+
+- 匹配忽略末尾斜杠，不区分 query；原始 query 原样透传到新地址（新地址自带 query 时合并）
+- 新地址可以是站内路径或完整 `http(s)://` 地址；`enabled: false` 的规则保留但不生效
+- 规则在 proxy 进程内做 30 秒 TTL 缓存，后台保存后最多约 30 秒生效
+- POST 等带请求体的方法不跳转，直接交给路由层
+
+规则结构、校验（旧路径重复、新旧相同、两两互跳死循环、保留前缀）与匹配逻辑见 `src/lib/redirect-rules.ts`；加载与缓存见 `src/lib/services/redirect-service.ts`。
 
 ## 7. 评论审核流
 

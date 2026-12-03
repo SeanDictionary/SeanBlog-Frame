@@ -286,7 +286,9 @@ model SiteSetting {
 }
 ```
 
-站点信息相关 key：`siteName`、`siteDescription`、`siteUrl`、`siteIcon`（站点图标 URL，注入到前台主题 `<head>` 与后台 root layout 的 `<link rel="icon">`）。其余 key 含 `activeTheme`、`publicFooter*`、访问统计、操作日志保留天数等。
+站点信息相关 key：`siteName`、`siteDescription`、`siteUrl`、`siteIcon`（站点图标 URL，注入到前台主题 `<head>` 与后台 root layout 的 `<link rel="icon">`）。其余 key 含 `activeTheme`、`publicFooter*`、访问统计、操作日志保留天数、评论审核规则 `commentModerationRules` 等。
+
+`redirectRules`（301 跳转规则）：JSON 数组，每项 `{ "from": "/old", "to": "/new", "enabled": true, "note": "可选" }`，`from` 为精确匹配的站内旧路径（不能位于 `/admin`、`/api`、`/_next`、`/uploads` 下），`to` 为站内路径或完整 http(s) 地址。由 `src/proxy.ts` 对前台 GET / HEAD 请求匹配并返回 301，原始 query 透传；结构校验见 `src/lib/redirect-rules.ts`，最多 500 条。
 
 ### 4.4b ThemeCustomization（主题自定义设置）
 
@@ -359,12 +361,13 @@ model AnalyticsEvent {
 - 派生列 `referrerDomain` / `operatingSystem` / `browser` / `isBot` 在写入事件时由原始 `referrer` / `userAgent` 解析得到（解析函数集中在 `src/lib/analytics/parse.ts`，供写入、访问记录展示、统计懒回填共用）。本站内部跳转与直接访问的 `referrerDomain` 落 null；`isBot` 标注爬虫；统计只计真人值，NULL / 未采集 / 其他 / 爬虫等不纳入合计
 - UA 解析口径：`parseBrowser` 先判爬虫（`/bot|crawler|spider|slurp|externalhit|externalagent/i`，含 Google/Bing/Baidu/Sogou/字节/GPTBot/ClaudeBot 等，新 -bot 命名爬虫天然免疫），再判 App 内置 WebView（微信/微博/支付宝/钉钉/飞书/QQ）→ 国产浏览器（UC/360/搜狗/猎豹/百度/夸克/遨游）→ 手机厂商浏览器（华为/小米/OPPO/vivo/三星）→ Edge（含 `Edg/EdgA/EdgiOS`）→ Opera（`OPR/`/`Opera/`/`OPiOS/`）→ Chrome（含 iOS `CriOS/`）→ Firefox（含 iOS `FxiOS/`）→ Safari。标签只取品牌/产品名，不带"浏览器"后缀；App webview 与厂商浏览器 UA 多含 `Chrome/`（Chromium 内核），必须先于 `Chrome/` 规则按特征 token 优先识别，否则会被 Chrome 兜底吞掉；iOS 上 Chrome/Firefox/Opera 用 WKWebView，UA 用 `CriOS/`/`FxiOS/`/`OPiOS/` 而非 `Chrome/`/`Firefox/`/`OPR/`，单独识别。`parseOperatingSystem` 先判 iOS（`iPhone|iPad|iPod`，先于 `Mac OS X` 以免 iPhone/iPad 的 `like Mac OS X` 被误判为 macOS）→ Windows/macOS/Android/Linux
 - 访问记录页「地区 / IP」「系统」「浏览器」「来源 URL」四个列头可点击，弹窗按当前 `start/end` 日期范围聚合该字段全部值的分布（统计值 / 计数·合计 / 百分占比）；爬虫不纳入合计，弹窗底部单独显示「爬虫 N 条」。取数走 `GET /api/admin/analytics/field-stats?field=country|referrer|os|browser&start=&end=`（仅 admin，返回 `items`/`total`/`crawlerCount`），统计前懒回填派生列与 `isBot`（类似搜索索引的自愈：按 distinct 源列现算并写库补齐 NULL，补完即纯快路径）
+- 统计列表抽为可复用组件 `FieldStatsList`（`src/components/admin/field-stats-list.tsx`）：接收 `stats`（`items`/`total`/`crawlerCount`）与可选 `limit`（只显示前 N 项，合计与百分比仍基于全量），字段统计弹窗与总览页卡片共用，保证两处展示同构
 - 访问记录列表/详情按 `isBot` 标记爬虫行（列表燕麦色背景、详情标题旁「爬虫访问」徽标）；详情的系统/浏览器直接读存储字段，不再在读取时解析 UA
 - 统计总览页全站访问趋势图新增「不含爬虫的访问量」线（绿色，`viewsHuman`），与「访问量」（蓝）、「访客数」（琥珀虚线）并列；`buildTrend` 按 `isBot` 拆分真人/爬虫访问量
 - 文章 `viewCount` / `visitorCount` 由前台访问埋点脚本写入事件时回写，避免页面元数据渲染和详情渲染重复增加浏览量
 - 前台埋点由 `public/analytics.js`（vanilla，零依赖）实现，经 `render-service.ts` 的 `platform_enhance` 注入到所有公开主题页（与 `enhance.js` 一同加载）；身份生成与 `src/lib/client/identity.ts` 共用 localStorage key 与 fingerprint/hardware JSON 格式，保证评论与访问共享同一 visitorId
 - 后台统计页包含“总览”和“访问记录”子页：总览按天/周/月展示趋势、Top 文章、最近访问、分段访问量、来源地区和系统统计；访问记录按访问记录分页展示并支持 CSV 导出
-- 总览页顶部时间范围控制全站访问趋势、文章统计、来源地区与访问系统四张卡片（同一 `rangeDays` 参数，可选 7/30/90/180 天，上限受 `DEFAULT_ANALYTICS_RANGE_DAYS` 钳制）；最近访问记录固定取最新 20 条，不受时间范围影响
+- 总览页顶部时间范围控制全站访问趋势、文章统计、来源地区与访问系统四张卡片（同一 `rangeDays` 参数，可选 7/30/90/180 天，上限受 `DEFAULT_ANALYTICS_RANGE_DAYS` 钳制）；最近访问记录固定取最新 20 条，不受时间范围影响；来源地区与系统卡片直接复用 `getAnalyticsFieldStats`（`field=country` / `os`，传入当前 `rangeDays` 范围）与 `FieldStatsList` 组件（limit=5），统计口径与访问记录页列头弹窗完全一致（同一套 groupBy 派生列、排除爬虫与 NULL/未采集/其他哨兵值，含合计与百分比），不再用 JS 内存聚合原始事件
 - 默认统计范围为 180 天（硬编码常量 `DEFAULT_ANALYTICS_RANGE_DAYS`），事件明细永久保存，不做保留清理
 
 ### 4.5b Visitor（访客注册表）访客注册表，每个唯一 visitorId 一行，用于快速计数访客数和判断新老访客。```model Visitor {  visitorId       String   @id  firstSeenAt     DateTime @default(now())  lastSeenAt      DateTime @default(now())  visitCount      Int      @default(1)  analyticsEvents AnalyticsEvent[]  comments        Comment[]  @@index([lastSeenAt])  @@index([firstSeenAt])}```- `visitorId` 是客户端 localStorage 生成的随机 UUID，直接做主键- `firstSeenAt` / `lastSeenAt` 用于判定区间内是否有该访客（lastSeenAt ≥ T ⟺ 在 [T,now] 有访问）### 4.5c AnalyticsDailyStat（每日访问量物化）每日按维度的访问量聚合表，用于快速计算区间访问量、趋势和 Top 内容，避免全量扫描事件表。```enum AnalyticsDimension { all article category tag }model AnalyticsDailyStat {  date       DateTime  dimension  AnalyticsDimension  contentId  String  views      Int      @default(0)  @@id([date, dimension, contentId])  @@index([dimension, date])  @@index([contentId, date])}```- `contentId` 为 article/category/tag 的 id，`dimension=all` 时为空串- 复合主键确保每天每维度每内容一行

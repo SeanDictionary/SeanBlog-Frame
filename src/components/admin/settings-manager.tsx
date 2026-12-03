@@ -5,6 +5,7 @@ import { useState, useTransition } from 'react'
 
 import { useAdminToast } from '@/components/admin/admin-toast-provider'
 import { Card } from '@/components/ui/card'
+import { REDIRECT_RULES_SETTING_KEY, formatRedirectRulesError, redirectRulesSchema } from '@/lib/redirect-rules'
 
 type Setting = {
   id: string
@@ -46,6 +47,11 @@ const ANALYTICS_CONFIGS: AnalyticsConfig[] = [
 const OPERATION_LOG_RETENTION_SETTING_KEY = 'operationLogRetentionDays'
 const DEFAULT_OPERATION_LOG_RETENTION_DAYS = 365
 const MAX_OPERATION_LOG_RETENTION_DAYS = 3650
+
+const REDIRECT_RULES_PLACEHOLDER = `[
+  { "from": "/2023/01/hello-world", "to": "/articles/hello-world", "note": "WordPress 旧链接" },
+  { "from": "/old-about", "to": "https://example.com/about", "enabled": false }
+]`
 
 const EXCLUDED_SETTING_KEYS = new Set([
   'activeTheme',
@@ -102,6 +108,7 @@ export function SettingsManager({ initialSettings }: SettingsManagerProps) {
   const [analyticsSettings, setAnalyticsSettings] = useState(() => buildAnalyticsSettings(initialSettings))
   const [operationLogRetentionDays, setOperationLogRetentionDays] = useState(() => buildOperationLogRetentionDays(initialSettings))
   const [ipinfoToken, setIpinfoToken] = useState(() => buildIpinfoToken(initialSettings))
+  const [redirectRulesError, setRedirectRulesError] = useState<string | null>(null)
   const toast = useAdminToast()
   const [isPending, startTransition] = useTransition()
 
@@ -191,6 +198,35 @@ export function SettingsManager({ initialSettings }: SettingsManagerProps) {
         router.refresh()
       } catch (error) {
         toast.error(error instanceof Error ? error.message : '站点信息保存失败。')
+      }
+    })
+  }
+
+  function saveRedirectRules(rawValue: string) {
+    setRedirectRulesError(null)
+
+    let value: unknown
+    try {
+      value = JSON.parse(rawValue)
+    } catch (error) {
+      setRedirectRulesError(`JSON 格式无效：${error instanceof Error ? error.message : '解析失败'}`)
+      return
+    }
+
+    const parsed = redirectRulesSchema.safeParse(value)
+    if (!parsed.success) {
+      setRedirectRulesError(formatRedirectRulesError(parsed.error))
+      return
+    }
+
+    startTransition(async () => {
+      try {
+        const setting = await persistSetting(REDIRECT_RULES_SETTING_KEY, parsed.data)
+        setSettings((previous) => mergeSettings(previous, [setting]))
+        toast.success(`已保存 ${parsed.data.length} 条跳转规则，最多约 30 秒后生效。`)
+        router.refresh()
+      } catch (error) {
+        setRedirectRulesError(error instanceof Error ? error.message : '保存失败。')
       }
     })
   }
@@ -327,6 +363,36 @@ export function SettingsManager({ initialSettings }: SettingsManagerProps) {
           <div className="mt-5 grid gap-4">
             <label className="grid gap-1.5 text-sm">页脚内容（HTML）<textarea name="publicFooterText" defaultValue={stringifyValue(settings.find((s) => s.key === 'publicFooterText')?.value) ?? ''} rows={4} placeholder='<p>© 2024 SeanBlog. All rights reserved.</p>' className="rounded-md border border-neutral-300 bg-white p-3 font-mono text-xs outline-none dark:border-neutral-700 dark:bg-neutral-900" /></label>
             <label className="inline-flex items-center gap-2 text-sm font-medium"><input name="publicFooterShowRss" type="checkbox" defaultChecked={getBooleanSetting(settings, 'publicFooterShowRss', true)} /> 显示 RSS 入口</label>
+          </div>
+        </form>
+      </Card>
+
+      <Card padding="lg">
+        <form action={(formData) => saveRedirectRules(String(formData.get('redirectRules') ?? ''))}>
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div>
+              <h2 className="font-semibold">URL 跳转（301）</h2>
+              <p className="mt-1 text-sm text-neutral-500">为旧地址配置永久跳转，常用于迁移后保留搜索引擎收录的外链。请求进入路由前即匹配，仅对 GET / HEAD 生效。</p>
+            </div>
+            <button type="submit" disabled={isPending} className="rounded-md bg-neutral-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-950">保存跳转规则</button>
+          </div>
+          <div className="mt-5 grid gap-4">
+            <label className="grid gap-1.5 text-sm">
+              跳转规则（JSON 数组）
+              <textarea
+                name="redirectRules"
+                defaultValue={stringifyValue(settings.find((s) => s.key === REDIRECT_RULES_SETTING_KEY)?.value) ?? ''}
+                rows={10}
+                placeholder={REDIRECT_RULES_PLACEHOLDER}
+                spellCheck={false}
+                className="rounded-md border border-neutral-300 bg-white p-3 font-mono text-xs leading-5 outline-none focus:border-blue-600 dark:border-neutral-700 dark:bg-neutral-900 dark:focus:border-blue-400"
+              />
+            </label>
+            <div className="text-xs leading-5 text-neutral-500">
+              <p>每条规则：<code className="font-mono">from</code> 旧路径（以 / 开头，不含域名和 ?，精确匹配，忽略末尾斜杠）；<code className="font-mono">to</code> 新地址（站内路径或完整 http(s) 地址，原始 query 会自动透传）；<code className="font-mono">enabled</code> 可选，默认 true；<code className="font-mono">note</code> 可选备注。</p>
+              <p className="mt-1">同一旧路径只能出现一次；<code className="font-mono">/admin</code>、<code className="font-mono">/api</code>、<code className="font-mono">/uploads</code> 下的路径不能作为旧路径。保存后最多约 30 秒生效。</p>
+            </div>
+            {redirectRulesError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{redirectRulesError}</p>}
           </div>
         </form>
       </Card>
