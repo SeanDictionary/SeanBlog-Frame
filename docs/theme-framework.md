@@ -130,7 +130,7 @@ my-theme/
 
 缺失模板自动 fallback 到 `base` 主题 → 默认主题 → 内置最小骨架，保证永不白屏。
 
-> 前台路由是返回整页 HTML 的 Route Handler，不走 React 渲染管线，因此 `error.tsx` 边界无法捕获其抛出的错误。当数据库不可用等异常发生时，`error.hbs` 自身也因依赖主题 CSS bundle（需查 DB）而无法渲染。为此前台 Route Handler 在最外层 try/catch，由 `src/lib/theme/public-error-page.ts` 生成一个脱离 DB/主题的自包含静态 HTML 回退页（复用默认主题 token 与 ErrorFallback 文案），DB 错误返回 503、其他错误返回 500，并输出可排查的错误码，保证前台「永不白屏」。
+> 前台路由是返回整页 HTML 的 Route Handler，不走 React 渲染管线，因此 `error.tsx` 边界无法捕获其抛出的错误。当数据库不可用等异常发生时，`error.hbs` 自身也因依赖主题 CSS bundle（需查 DB）而无法渲染。为此前台 Route Handler 在最外层 try/catch，由 `src/lib/theme/public-error-page.ts` 生成一个脱离 DB/主题的自包含静态 HTML 回退页（复用默认主题 token 与 ErrorFallback 文案），DB 错误返回 503、其他错误返回 500，并输出可排查的错误码，保证前台「永不白屏」。各 Route Handler 的 catch 统一调用 `render-service.ts` 的 `publicErrorResponse`：业务层抛出的 `ApiError 404`（文章 / 分类 / 标签不存在）先转为分层 404（主题 `404.hbs`，否则内置 404 页），其余错误才落到上述静态回退页；路由自身不再判断 `ApiError`。
 
 ## 6. 清单 `theme.yaml`
 

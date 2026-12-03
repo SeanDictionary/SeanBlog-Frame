@@ -1,5 +1,4 @@
-import { publicErrorResponse } from '@/lib/theme/public-error-page'
-import { renderThemePage } from '@/lib/theme/render-service'
+import { publicErrorResponse, renderThemePage } from '@/lib/theme/render-service'
 import { buildSearchCtx } from '@/lib/theme/template-context'
 
 export const revalidate = 300

@@ -119,9 +119,11 @@ function buildNotFoundHtml(): { html: string; status: number } {
 }
 
 /**
- * 构造前台错误回退响应。DB 错误 → 503，其他 → 500。
+ * 构造前台静态错误回退响应（脱离 DB / 主题）。DB 错误 → 503，其他 → 500。
+ * 前台 Route Handler 请勿直接调用，统一走 render-service 的 publicErrorResponse，
+ * 由它先处理业务层 404 等可主题化的情况。
  */
-export function publicErrorResponse(error: unknown): Response {
+export function publicStaticErrorResponse(error: unknown): Response {
   const { html, status } = buildErrorHtml(error)
   return new Response(html, {
     status,

@@ -8,12 +8,13 @@
  *   避免主题切换时旧缓存残留
  */
 
+import { ApiError } from '@/lib/api/errors'
 import { buildThemeCssBundle } from '@/lib/theme/css-bundle'
 import { getMergedSettings } from '@/lib/services/theme-settings-service'
 import { normalizeThemeName } from '@/lib/theme'
 import { renderTemplate, templateExists } from '@/lib/theme/handlebars-engine'
 import { buildNotFoundCtx } from '@/lib/theme/template-context'
-import { publicNotFoundResponse } from '@/lib/theme/public-error-page'
+import { publicNotFoundResponse, publicStaticErrorResponse } from '@/lib/theme/public-error-page'
 
 export type PageKey = 'home' | 'post' | 'taxonomy' | 'categories' | 'tags' | 'search'
 
@@ -122,4 +123,20 @@ export async function renderNotFoundResponse(): Promise<Response> {
   }
 
   return publicNotFoundResponse()
+}
+
+/**
+ * 前台 Route Handler 的统一错误出口。
+ *
+ * 业务层（article / category / tag service）对不存在的资源抛出 ApiError 404，
+ * 这里统一转为分层 404 响应（主题 404.hbs，否则内置 404 页）；
+ * 数据库错误 → 503、其他未知错误 → 500 的静态回退页。
+ * 各路由不应再自行判断 ApiError。
+ */
+export async function publicErrorResponse(error: unknown): Promise<Response> {
+  if (error instanceof ApiError && error.status === 404) {
+    return renderNotFoundResponse()
+  }
+
+  return publicStaticErrorResponse(error)
 }

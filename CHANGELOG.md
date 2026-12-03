@@ -21,6 +21,7 @@
 ### Fixed
 
 - `proxy.ts` 位于项目根目录，而本项目使用 `src/app`，Next.js 16 只会在 `src/` 下查找 proxy 文件，导致 proxy 从未被执行（后台的 `X-Robots-Tag: noindex` 从未生效，仅靠 `admin/layout.tsx` 的服务端跳转兜底）。现移至 `src/proxy.ts`，生产构建的 `functions-config-manifest.json` 已登记 `/_middleware`，proxy 正常运行。同时 proxy 改为直接复用 `auth.ts` 的完整 `auth`（原先用无回调的 `authConfig` 构造，`session.user.id` 永远为空，一旦 proxy 真正运行会把已登录管理员也打回登录页）。
+- 不存在的分类 / 标签路径（如 `/tags/xxx`、`/categories/xxx`）返回 500 错误页而非 404：业务层抛出的 `ApiError 404` 此前只有文章路由在 catch 里手工转为分层 404，分类、标签路由没有，而共用的 `publicErrorResponse` 只识别数据库错误。现把该职责收口到 `render-service.ts` 的 `publicErrorResponse`（`ApiError 404` → 主题 `404.hbs` / 内置 404，其余 → 静态 500/503 回退页），所有前台路由统一从 `render-service` 引入并删除文章路由的手写分支；`public-error-page.ts` 回归纯静态页（`publicStaticErrorResponse`）。
 
 ## [0.7.2] - 2026-09-10
 
