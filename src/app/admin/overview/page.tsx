@@ -4,6 +4,7 @@ import type { Route } from 'next'
 
 import { AutoSubmitForm } from '@/components/common/auto-submit-form'
 import { AnalyticsTrendChart, type AnalyticsGranularityOption } from '@/components/admin/analytics-trend-chart'
+import { FieldStatsList } from '@/components/admin/field-stats-list'
 import { VisitRecordTable } from '@/components/admin/analytics-dashboard'
 import { Card, CardHeader } from '@/components/ui/card'
 import type { AnalyticsGranularity } from '@/lib/services/analytics-service'
@@ -91,13 +92,13 @@ export default async function AdminAnalyticsOverviewPage({ searchParams }: Admin
           </Card>
 
           <Card>
-            <CardHeader title="访问来源地区" description="按国家分类 Top 5" />
-            <div className="space-y-3">{data.topCountries.map((item) => <div key={item.label} className="flex justify-between gap-4 text-sm"><span>{item.label}</span><span className="text-neutral-500">{item.count}</span></div>)}{data.topCountries.length === 0 && <p className="text-sm text-neutral-500">暂无来源地区数据。</p>}</div>
+            <CardHeader title="访问来源地区" description="按国家分类 Top 5，不含爬虫与未采集数据" />
+            <FieldStatsList stats={data.topCountries} limit={5} emptyText="暂无来源地区数据。" />
           </Card>
 
           <Card>
-            <CardHeader title="访问系统" description="操作系统 Top 5" />
-            <div className="space-y-3">{data.topSystems.map((item) => <div key={item.label} className="flex justify-between gap-4 text-sm"><span>{item.label}</span><span className="text-neutral-500">{item.count}</span></div>)}{data.topSystems.length === 0 && <p className="text-sm text-neutral-500">暂无系统数据。</p>}</div>
+            <CardHeader title="访问系统" description="操作系统 Top 5，不含爬虫与未采集数据" />
+            <FieldStatsList stats={data.topSystems} limit={5} emptyText="暂无系统数据。" />
           </Card>
         </div>
       </div>

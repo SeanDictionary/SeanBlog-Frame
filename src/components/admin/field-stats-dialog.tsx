@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from 'react'
 
+import { FieldStatsList } from '@/components/admin/field-stats-list'
 import type { AnalyticsStatsField } from '@/lib/services/analytics-service'
 
 type FieldStatsDialogProps = {
@@ -15,13 +16,6 @@ type FieldStatsDialogProps = {
 
 type StatsRow = { label: string; count: number }
 type StatsData = { items: StatsRow[]; total: number; crawlerCount: number }
-
-function formatPercent(count: number, total: number) {
-  if (total <= 0) return '0%'
-  const pct = (count / total) * 100
-  if (pct > 0 && pct < 0.1) return '<0.1%'
-  return `${pct.toFixed(1)}%`
-}
 
 /** 访问来源字段分布弹窗。on mount 懒取 /api/admin/analytics/field-stats。 */
 export function FieldStatsDialog({ field, title, start, end, rangeLabel, onClose }: FieldStatsDialogProps) {
@@ -85,27 +79,7 @@ export function FieldStatsDialog({ field, title, start, end, rangeLabel, onClose
         ) : data.items.length === 0 ? (
           <p className="py-10 text-center text-sm text-neutral-500">暂无统计数据。</p>
         ) : (
-          <table className="w-full text-left text-sm">
-            <thead className="border-b border-neutral-100 text-xs text-neutral-500 dark:border-neutral-900">
-              <tr>
-                <th className="py-2 pr-4">统计值</th>
-                <th className="py-2 pr-4 text-right">计数 / 合计</th>
-                <th className="py-2 pr-2 text-right">百分占比</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-100 dark:divide-neutral-900">
-              {data.items.map((item) => (
-                <tr key={item.label}>
-                  <td className="py-2.5 pr-4 font-medium">{item.label}</td>
-                  <td className="py-2.5 pr-4 text-right font-mono text-xs">{item.count} / {data.total}</td>
-                  <td className="py-2.5 pr-2 text-right font-mono text-xs">{formatPercent(item.count, data.total)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-        {data && data.crawlerCount > 0 && (
-          <p className="mt-3 border-t border-neutral-100 pt-3 text-xs text-neutral-500 dark:border-neutral-900">爬虫 {data.crawlerCount} 条（不计入合计）</p>
+          <FieldStatsList stats={data} />
         )}
       </div>
     </div>

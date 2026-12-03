@@ -297,20 +297,6 @@ function summarizeEvents(events: Array<{ visitorId: string | null }>) {
   }
 }
 
-function topValues(values: string[], take = 5) {
-  const buckets = new Map<string, number>()
-
-  for (const rawValue of values) {
-    const value = rawValue.trim() || '未知'
-    buckets.set(value, (buckets.get(value) ?? 0) + 1)
-  }
-
-  return [...buckets.entries()]
-    .map(([label, count]) => ({ label, count }))
-    .sort((left, right) => right.count - left.count || left.label.localeCompare(right.label, 'zh-CN'))
-    .slice(0, take)
-}
-
 function buildTrend(events: AnalyticsEventWithContent[], granularity: AnalyticsGranularity, rangeStart?: Date, rangeEnd?: Date): AnalyticsTrendPoint[] {
   const buckets = new Map<string, { date: string; views: number; visitors: Set<string>; viewsHuman: number; visitorsHuman: Set<string> }>()
 
@@ -506,8 +492,9 @@ export async function getAnalyticsOverview(options: OverviewOptions) {
   // 趋势需 isBot 区分爬虫与真人访问量，先懒回填，保证 fetch 出来的事件 isBot 已判定。
   await ensureIsBotWarmed()
 
-  // Bounded event queries for trend, top content, recent visits, sources, systems, and yesterday visitors.
-  const [trendEvents, articleEvents, recentEvents, sourceEvents, systemEvents, yesterdayEvents] = await Promise.all([
+  // 来源地区与系统统计复用 getAnalyticsFieldStats（与访问记录页的列头弹窗同一套
+  // 逻辑：走落库派生列、排除爬虫与未采集哨兵值），保证两页数字一致。
+  const [trendEvents, articleEvents, recentEvents, topCountries, topSystems, yesterdayEvents] = await Promise.all([
     prisma.analyticsEvent.findMany({
       where: whereForDateRange(range.start, range.end),
       orderBy: { createdAt: 'asc' },
@@ -522,8 +509,8 @@ export async function getAnalyticsOverview(options: OverviewOptions) {
       take: 20,
       include: { article: { select: { title: true, slug: true } }, category: { select: { name: true, slug: true } }, tag: { select: { name: true, slug: true } } },
     }),
-    prisma.analyticsEvent.findMany({ where: whereForDateRange(range.start, range.end), select: { country: true } }),
-    prisma.analyticsEvent.findMany({ where: whereForDateRange(range.start, range.end), select: { userAgent: true } }),
+    getAnalyticsFieldStats('country', { start: range.start, end: range.end }),
+    getAnalyticsFieldStats('os', { start: range.start, end: range.end }),
     prisma.analyticsEvent.findMany({ where: whereForDateRange(yesterdayRange.start, yesterdayRange.end), select: { visitorId: true } }),
   ])
 
@@ -552,8 +539,8 @@ export async function getAnalyticsOverview(options: OverviewOptions) {
       { label: '今年', views: sumViewsInRange(allDaily, currentYearStart, undefined), visitors: countVisitorsSince(allVisitors, currentYearStart) },
       { label: '有史以来', views: sumViewsInRange(allDaily, undefined, undefined), visitors: allVisitors.length },
     ],
-    topCountries: topValues(sourceEvents.map((event) => event.country ?? '未知')),
-    topSystems: topValues(systemEvents.map((event) => parseOperatingSystem(event.userAgent))),
+    topCountries,
+    topSystems,
   }
 }
 
