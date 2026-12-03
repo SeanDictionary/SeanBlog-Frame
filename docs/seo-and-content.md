@@ -51,7 +51,7 @@ DRAFT → PUBLISHED → ARCHIVED
 - 支持手动编辑
 - 唯一性校验：创建/更新文章时检查是否与其他文章 slug 冲突
 - 格式建议：`/articles/hello-world` — 语义化路径，不含日期，不给未来迁移造成负担
-- 如果未来需要改 slug 策略，可在 Phase 2 加入 `SlugRedirect` 表做 301 重定向
+- 301 重定向不单独建表：在后台「设置 → URL 跳转」配置旧路径 → 新地址（站点设置 `redirectRules`），由 `src/proxy.ts` 在请求进入路由前匹配并返回 301（详见 `admin-and-auth.md` 6.3）
 
 ## 3. Metadata 策略
 
@@ -222,7 +222,7 @@ MVP 完成时应确认以下 SEO 要点均覆盖：
 - [x] 文章页有 `BlogPosting` JSON-LD
 - [x] `sitemap.xml` 包含所有已发布文章、分类、标签
 - [x] `robots.txt` 禁止 `/admin`，指向 sitemap
-- [x] 后台 `/admin` 路径返回 `X-Robots-Tag: noindex`（由 `proxy.ts` 设置）
+- [x] 后台 `/admin` 路径返回 `X-Robots-Tag: noindex`（由 `src/proxy.ts` 设置）
 - [x] 前端使用语义化 HTML 标签（主题模板输出）
 - [x] 图片有 alt 文本（Markdown `![alt](url)`）
 - [x] 页面在禁用 JS 的情况下仍可读取主要内容（服务端渲染整页 HTML，平台增强脚本渐进增强）

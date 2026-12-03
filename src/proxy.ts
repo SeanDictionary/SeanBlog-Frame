@@ -1,21 +1,24 @@
-import NextAuth from 'next-auth'
 import { NextResponse } from 'next/server'
 
-import { authConfig } from '@/lib/auth.config'
+import { auth } from '@/lib/auth'
 
-const { auth } = NextAuth(authConfig)
+export default auth(async (request) => {
+  const { pathname, search } = request.nextUrl
 
-export default auth((request) => {
-  if (!request.auth?.user?.id) {
-    const loginUrl = new URL('/login', request.url)
-    const callbackUrl = `${request.nextUrl.pathname}${request.nextUrl.search}`
-    loginUrl.searchParams.set('callbackUrl', callbackUrl)
-    return NextResponse.redirect(loginUrl)
+  // 后台路径：要求登录，并统一打上 noindex。
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+    if (!request.auth?.user?.id) {
+      const loginUrl = new URL('/login', request.url)
+      loginUrl.searchParams.set('callbackUrl', `${pathname}${search}`)
+      return NextResponse.redirect(loginUrl)
+    }
+
+    const response = NextResponse.next()
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow')
+    return response
   }
 
-  const response = NextResponse.next()
-  response.headers.set('X-Robots-Tag', 'noindex, nofollow')
-  return response
+  return NextResponse.next()
 })
 
 export const config = {

@@ -117,31 +117,35 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 ### 6.1 Proxy / Middleware 策略
 
 ```typescript
-// proxy.ts
-import NextAuth from 'next-auth'
+// src/proxy.ts
 import { NextResponse } from 'next/server'
 
-import { authConfig } from '@/lib/auth.config'
+import { auth } from '@/lib/auth'
 
-const { auth } = NextAuth(authConfig)
+export default auth(async (request) => {
+  const { pathname, search } = request.nextUrl
 
-export default auth((request) => {
-  if (!request.auth?.user?.id) {
-    const loginUrl = new URL('/login', request.url)
-    const callbackUrl = `${request.nextUrl.pathname}${request.nextUrl.search}`
-    loginUrl.searchParams.set('callbackUrl', callbackUrl)
-    return NextResponse.redirect(loginUrl)
+  if (pathname === '/admin' || pathname.startsWith('/admin/')) {
+    if (!request.auth?.user?.id) {
+      const loginUrl = new URL('/login', request.url)
+      loginUrl.searchParams.set('callbackUrl', `${pathname}${search}`)
+      return NextResponse.redirect(loginUrl)
+    }
+
+    const response = NextResponse.next()
+    response.headers.set('X-Robots-Tag', 'noindex, nofollow')
+    return response
   }
 
-  const response = NextResponse.next()
-  response.headers.set('X-Robots-Tag', 'noindex, nofollow')
-  return response
+  return NextResponse.next()
 })
 
 export const config = {
   matcher: ['/admin/:path*'],
 }
 ```
+
+> proxy 文件必须位于 `src/proxy.ts`（项目使用 `src/app`，根目录的 `proxy.ts` 不会被 Next.js 识别）。proxy 必须使用 `auth.ts` 导出的完整 `auth`：`session.user.id` 是在 `auth.ts` 的 `session` 回调里从 JWT 写入的，若用无回调的 `authConfig` 单独构造 `auth`，proxy 会把已登录管理员也判为未登录。`admin/layout.tsx` 另有服务端 `redirect('/login')` 兑底，但 `X-Robots-Tag` 只由 proxy 提供。
 
 ### 6.2 服务端管理员检查
 

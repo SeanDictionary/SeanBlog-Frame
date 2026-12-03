@@ -10,6 +10,14 @@
 
 ## [Unreleased]
 
+### Changed
+
+- 统计总览页「访问来源地区」「访问系统」两张卡片与访问记录页列头统计弹窗的口径不一致：原先总览用 JS 内存聚合原始事件（`topValues`，country 为 NULL 记为「未知」、系统在读取时重新解析 UA），爬虫与「未采集 / 其他系统」哨兵值均被计入。现总览直接复用 `getAnalyticsFieldStats`（与 `/api/admin/analytics/field-stats` 同一逻辑：走落库派生列 groupBy、`isBot: false` 只计真人、排除 NULL / 未采集 / 其他哨兵值、含合计与百分比与爬虫单独计数），并移除 `topValues` 与两次全量事件拉取。同时将字段统计列表抽为可复用组件 `FieldStatsList`（支持 `limit` 指定只显示前 N 项），字段统计弹窗与总览卡片共用，保证两处展示同构。
+
+### Fixed
+
+- `proxy.ts` 位于项目根目录，而本项目使用 `src/app`，Next.js 16 只会在 `src/` 下查找 proxy 文件，导致 proxy 从未被执行（后台的 `X-Robots-Tag: noindex` 从未生效，仅靠 `admin/layout.tsx` 的服务端跳转兜底）。现移至 `src/proxy.ts`，生产构建的 `functions-config-manifest.json` 已登记 `/_middleware`，proxy 正常运行。同时 proxy 改为直接复用 `auth.ts` 的完整 `auth`（原先用无回调的 `authConfig` 构造，`session.user.id` 永远为空，一旦 proxy 真正运行会把已登录管理员也打回登录页）。
+
 ## [0.7.2] - 2026-09-10
 
 ### Added
