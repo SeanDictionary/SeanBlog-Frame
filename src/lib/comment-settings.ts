@@ -1,4 +1,26 @@
 import { ArticleCommentsMode as PrismaArticleCommentsMode } from '@prisma/client'
+import { z } from 'zod'
+
+/** 评论表单设置（站点设置 key），控制访客昵称 / 邮箱是否必填。 */
+export const COMMENT_FORM_SETTINGS_KEY = 'commentFormSettings'
+
+export const commentFormSettingsSchema = z.object({
+  requireGuestName: z.boolean().default(false),
+  requireGuestEmail: z.boolean().default(false),
+}).strict()
+
+export type CommentFormSettings = z.infer<typeof commentFormSettingsSchema>
+
+export const DEFAULT_COMMENT_FORM_SETTINGS: CommentFormSettings = {
+  requireGuestName: false,
+  requireGuestEmail: false,
+}
+
+/** 宽松解析：结构不合法时回退默认值，避免影响前台评论提交。 */
+export function normalizeCommentFormSettings(value: unknown): CommentFormSettings {
+  const parsed = commentFormSettingsSchema.safeParse(value)
+  return parsed.success ? parsed.data : DEFAULT_COMMENT_FORM_SETTINGS
+}
 
 export const ARTICLE_COMMENTS_MODES = ['enabled', 'readOnly', 'disabled'] as const
 

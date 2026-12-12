@@ -1,8 +1,8 @@
 import { CommentStatus, Prisma } from '@prisma/client'
 
-import { forbidden, notFound, tooManyRequests } from '@/lib/api/errors'
+import { badRequest, forbidden, notFound, tooManyRequests } from '@/lib/api/errors'
 import { checkCommentRateLimit, getClientRateLimitIdentifier } from '@/lib/api/rate-limit'
-import { canSubmitArticleComments, fromPrismaArticleCommentsMode } from '@/lib/comment-settings'
+import { COMMENT_FORM_SETTINGS_KEY, canSubmitArticleComments, fromPrismaArticleCommentsMode, normalizeCommentFormSettings } from '@/lib/comment-settings'
 import { COMMENT_MODERATION_RULES_SETTING_KEY, getCommentModerationDecision, normalizeCommentModerationRules } from '@/lib/comment-moderation-rules'
 import { getPrisma } from '@/lib/prisma'
 import { pageMeta, paginate } from '@/lib/services/shared'
@@ -96,6 +96,13 @@ export async function createComment(input: CommentInput, request?: Request) {
   }
 
   const settings = await getSiteSettingsMap()
+  const formSettings = normalizeCommentFormSettings(settings[COMMENT_FORM_SETTINGS_KEY])
+  if (formSettings.requireGuestName && !input.guestName?.trim()) {
+    throw badRequest('请填写昵称。', 'GUEST_NAME_REQUIRED')
+  }
+  if (formSettings.requireGuestEmail && !input.guestEmail?.trim()) {
+    throw badRequest('请填写邮箱。', 'GUEST_EMAIL_REQUIRED')
+  }
   const moderationDecision = getCommentModerationDecision(
     {
       content: input.content,

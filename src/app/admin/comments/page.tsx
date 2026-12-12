@@ -4,8 +4,10 @@ import type { Route } from 'next'
 import Link from 'next/link'
 
 import { CommentModeration } from '@/components/admin/comment-moderation'
+import { CommentFormSettingsManager } from '@/components/admin/comment-form-settings-manager'
 import { CommentModerationRulesManager } from '@/components/admin/comment-moderation-rules-manager'
 import { COMMENT_MODERATION_RULES_SETTING_KEY, normalizeCommentModerationRules } from '@/lib/comment-moderation-rules'
+import { COMMENT_FORM_SETTINGS_KEY, normalizeCommentFormSettings } from '@/lib/comment-settings'
 import { listComments } from '@/lib/services/comment-service'
 import { getSiteSettingsMap } from '@/lib/services/setting-service'
 export const metadata: Metadata = {
@@ -36,6 +38,7 @@ export default async function AdminCommentsPage({
     getSiteSettingsMap(),
   ])
   const moderationRules = normalizeCommentModerationRules(settings[COMMENT_MODERATION_RULES_SETTING_KEY])
+  const commentFormSettings = normalizeCommentFormSettings(settings[COMMENT_FORM_SETTINGS_KEY])
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -43,7 +46,10 @@ export default async function AdminCommentsPage({
         <p className="mb-2 text-sm text-neutral-500">互动管理</p>
         <h1 className="text-3xl font-semibold tracking-tight">评论</h1>
       </header>
-      <CommentModerationRulesManager initialRules={moderationRules} />
+      <div className="mb-7 space-y-4">
+        <CommentFormSettingsManager initialSettings={commentFormSettings} />
+        <CommentModerationRulesManager initialRules={moderationRules} />
+      </div>
       <nav className="mb-5 flex flex-wrap items-center gap-2" aria-label="评论状态筛选">
         <FilterLink href="/admin/comments" active={!status}>全部</FilterLink>
         {(Object.entries(commentStatusLabels) as Array<[CommentStatus, string]>).map(([value, label]) => (

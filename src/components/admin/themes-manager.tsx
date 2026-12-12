@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Card } from '@/components/ui/card'
+import { Switch } from '@/components/ui/switch'
 import { CalloutCssEditor } from '@/components/admin/callout-css-editor'
 import { useAdminToast } from '@/components/admin/admin-toast-provider'
 import { DEFAULT_CALLOUT_CSS } from '@/lib/content/callout-css'
@@ -514,7 +515,7 @@ function SettingRow({ item, value, onChange }: { item: ThemeSettingSchemaItem; v
 }
 
 function SettingControl({ item, value, onChange }: { item: ThemeSettingSchemaItem; value: unknown; onChange: (value: unknown) => void }) {
-  if (item.type === 'boolean') return <ToggleSwitch name={item.key} checked={value === true} onChange={onChange} />
+  if (item.type === 'boolean') return <Switch name={item.key} checked={value === true} onChange={onChange} label={item.key} />
   if (item.type === 'color') return <ColorPicker name={item.key} value={String(value)} onChange={onChange} />
   if (item.type === 'multiselect') return <MultiselectField item={item} value={value} onChange={onChange} />
   if (item.type === 'list') return <ListField item={item} value={value} onChange={onChange} />
@@ -567,17 +568,6 @@ function TextareaField({ name, value, onChange }: { name: string; value: string;
       rows={4}
       className="w-full max-w-sm rounded-md border border-neutral-300 bg-white px-3 py-2 font-mono text-xs dark:border-neutral-700 dark:bg-neutral-900"
     />
-  )
-}
-
-function ToggleSwitch({ name, checked, onChange }: { name: string; checked: boolean; onChange: (value: boolean) => void }) {
-  return (
-    <label className="inline-flex cursor-pointer items-center" onClick={(e) => { e.preventDefault(); const next = !checked; onChange(next) }}>
-      <input name={name} type="checkbox" checked={checked} onChange={() => {}} className="sr-only" />
-      <span className={`flex h-6 w-11 items-center rounded-full p-0.5 transition-all duration-200 ${checked ? 'bg-blue-600 dark:bg-blue-500' : 'bg-neutral-300 dark:bg-neutral-700'}`}>
-        <span className={`h-5 w-5 rounded-full bg-white shadow transition-all duration-200 ${checked ? 'translate-x-5' : 'translate-x-0'}`} />
-      </span>
-    </label>
   )
 }
 

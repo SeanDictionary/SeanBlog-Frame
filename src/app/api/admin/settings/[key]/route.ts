@@ -6,6 +6,7 @@ import { requireSameOriginRequest } from '@/lib/api/request-guard'
 import { requireAdmin } from '@/lib/auth.utils'
 import { adminLogActor, recordOperation } from '@/lib/services/operation-log-service'
 import { getSetting, upsertSetting } from '@/lib/services/setting-service'
+import { COMMENT_FORM_SETTINGS_KEY, commentFormSettingsSchema } from '@/lib/comment-settings'
 import { REDIRECT_RULES_SETTING_KEY, redirectRulesSchema } from '@/lib/redirect-rules'
 import { themeExists } from '@/lib/theme'
 import { settingInputSchema } from '@/lib/validations/cms'
@@ -35,6 +36,10 @@ export async function PUT(request: Request, { params }: { params: Promise<{ key:
     if (key === REDIRECT_RULES_SETTING_KEY) {
       // 301 跳转规则由 proxy 在每个前台请求上消费，入库前必须保证结构合法。
       input.value = redirectRulesSchema.parse(input.value)
+    }
+
+    if (key === COMMENT_FORM_SETTINGS_KEY) {
+      input.value = commentFormSettingsSchema.parse(input.value)
     }
 
     const setting = await recordOperation({

@@ -57,8 +57,8 @@
     <form class="sb-comment-form" data-sb-comment-form data-sb-comment-target="#sb-comments" data-article-id="{{post.id}}">
       <div class="sb-reply-banner" data-sb-reply-banner hidden><span data-sb-reply-text></span> <button type="button" class="sb-reply-cancel" data-sb-reply-cancel>取消</button></div>
       <div class="sb-form-row">
-        <label class="sb-field">昵称<input name="guestName" type="text" placeholder="你的昵称" autocomplete="name"></label>
-        <label class="sb-field">邮箱<input name="guestEmail" type="email" placeholder="email@example.com" autocomplete="email"></label>
+        <label class="sb-field">昵称<input name="guestName" type="text" placeholder="你的昵称" autocomplete="name"{{#if commentForm.requireGuestName}} required aria-required="true"{{/if}}></label>
+        <label class="sb-field">邮箱<input name="guestEmail" type="email" placeholder="email@example.com" autocomplete="email"{{#if commentForm.requireGuestEmail}} required aria-required="true"{{/if}}></label>
       </div>
       <label class="sb-field" style="margin-bottom:0.75rem">网站<input name="guestLink" type="url" placeholder="https://（可选）" autocomplete="url"></label>
       <label class="sb-field">评论<textarea name="content" placeholder="写下你的评论…" required></textarea></label>

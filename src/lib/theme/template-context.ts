@@ -7,11 +7,12 @@ import type { Route } from 'next'
 
 import { unstable_cache, revalidateTag } from 'next/cache'
 
-import { fromPrismaArticleCommentsMode } from '@/lib/comment-settings'
+import { COMMENT_FORM_SETTINGS_KEY, fromPrismaArticleCommentsMode, normalizeCommentFormSettings } from '@/lib/comment-settings'
 import { countContentWordsFromHtml, estimateReadingMinutesFromHtml } from '@/lib/content/reading-time'
 import { getPublicArticleBySlug, getPublicArticleNavigation, listPublicArticles, searchArticles } from '@/lib/services/article-service'
 import { getPublicCategoryBySlug, listPublicCategories } from '@/lib/services/category-service'
 import { listArticleCommentThread } from '@/lib/services/comment-service'
+import { getSiteSettingsMapSafe } from '@/lib/services/setting-service'
 import { getMergedSettings } from '@/lib/services/theme-settings-service'
 import { getPublicTagBySlug, listPublicTags } from '@/lib/services/tag-service'
 
@@ -223,9 +224,10 @@ export async function buildPostCtx(slug: string) {
   const base = await baseCtx()
   const article = await getPublicArticleBySlug(slug)
   const a = article as any
-  const [navigation, comments] = await Promise.all([
+  const [navigation, comments, siteSettings] = await Promise.all([
     getPublicArticleNavigation(slug, base.theme.config.articleNavOrder === 'updatedAt' ? 'updatedAt' : 'publishedAt'),
     listArticleCommentThread(a.id).catch(() => []),
+    getSiteSettingsMapSafe(),
   ])
   const { contentHtml, headings } = getHeadings(a.contentHtml)
   const readingMinutes = estimateReadingMinutesFromHtml(contentHtml)
@@ -254,6 +256,7 @@ export async function buildPostCtx(slug: string) {
     navigation,
     comments,
     commentsMode,
+    commentForm: normalizeCommentFormSettings(siteSettings[COMMENT_FORM_SETTINGS_KEY]),
     seo: {
       title: a.metaTitle || a.title,
       description: a.metaDescription || stripHtml(a.excerpt || contentHtml).slice(0, 160),
