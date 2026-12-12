@@ -601,7 +601,8 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
           <div className="w-full max-w-md rounded-xl border border-neutral-200 bg-white p-6 shadow-xl dark:border-neutral-800 dark:bg-neutral-950">
             <h2 id="online-update-title" className="text-lg font-semibold">在线更新 {onlineUpdateTarget.theme.name}</h2>
             <p className="mt-2 text-sm text-neutral-500">
-              版本：<span className="font-mono text-neutral-700 dark:text-neutral-300">v{onlineUpdateTarget.theme.version}</span>
+              版本：
+              <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 font-mono text-xs font-medium text-amber-700 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300">v{onlineUpdateTarget.theme.version}</span>
               <i className="fa-solid fa-arrow-right mx-2 text-xs text-neutral-400" aria-hidden="true" />
               <span className="rounded-full border border-blue-300 bg-blue-50 px-2 py-0.5 font-mono text-xs font-medium text-blue-700 dark:border-blue-700 dark:bg-blue-950/40 dark:text-blue-300">v{onlineUpdateTarget.check.latest}</span>
             </p>
