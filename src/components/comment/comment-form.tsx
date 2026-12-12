@@ -3,7 +3,6 @@
 import { useState, useTransition, type FormEvent } from 'react'
 
 import { Button } from '@/components/ui/button'
-import { getVisitorId } from '@/lib/client/identity'
 
 type CommentFormProps = {
   articleId: string
@@ -86,7 +85,6 @@ export function CommentForm({ articleId, parentId, onCancel }: CommentFormProps)
             ...(guestName ? { guestName } : {}),
             ...(guestEmail ? { guestEmail } : {}),
             ...(guestLink ? { guestLink } : {}),
-            visitorId: getVisitorId(),
           }),
         })
 

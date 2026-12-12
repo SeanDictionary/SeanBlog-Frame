@@ -76,7 +76,7 @@ export function CommentModerationRulesManager({ initialRules }: CommentModeratio
           </label>
           <label className="inline-flex items-center gap-2 text-sm font-medium">
             <input name="spamWithoutVisitor" type="checkbox" defaultChecked={rules.spamWithoutVisitor} />
-            无访客标识的评论标记为垃圾
+            无访客标识的评论标记为垃圾（依赖访问统计）
           </label>
         </div>
         <label className="grid gap-1.5 text-sm font-medium">

@@ -161,7 +161,6 @@ export const commentInputSchema = z
     guestName: optionalTrimmedString,
     guestEmail: optionalEmailString,
     guestLink: optionalUrlString,
-    visitorId: optionalTrimmedString,
     parentId: optionalTrimmedString,
   })
   .strict()

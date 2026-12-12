@@ -65,8 +65,21 @@ function toAdminComment(comment: {
   }
 }
 
+const VISITOR_HEADER = 'x-sb-visitor'
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+/**
+ * 访客标识只从请求头读取（由前台统计脚本注入，业务请求体不携带）。
+ * 非法格式视为未提供。
+ */
+function readVisitorId(request?: Request): string | null {
+  const raw = request?.headers.get(VISITOR_HEADER)?.trim()
+  return raw && UUID_PATTERN.test(raw) ? raw.toLowerCase() : null
+}
+
 export async function createComment(input: CommentInput, request?: Request) {
-  if (!checkCommentRateLimit(getClientRateLimitIdentifier(request, input.visitorId))) {
+  const visitorId = readVisitorId(request)
+  if (!checkCommentRateLimit(getClientRateLimitIdentifier(request, visitorId))) {
     throw tooManyRequests('Too many comments. Please try again later.')
   }
 
@@ -103,23 +116,31 @@ export async function createComment(input: CommentInput, request?: Request) {
   if (formSettings.requireGuestEmail && !input.guestEmail?.trim()) {
     throw badRequest('请填写邮箱。', 'GUEST_EMAIL_REQUIRED')
   }
+  const rules = normalizeCommentModerationRules(settings[COMMENT_MODERATION_RULES_SETTING_KEY])
+  // 「无访客标识判垃圾」开启时，访客标识必须对应真实存在的访客记录（真人打开文章页时统计脚本
+  // 已上报访问）；伪造的标识视为无标识。此类评论以 visitorId = null 入库，不创建虚假访客。
+  let effectiveVisitorId = visitorId
+  if (rules.spamWithoutVisitor && visitorId) {
+    const known = await prisma.visitor.findUnique({ where: { visitorId }, select: { visitorId: true } })
+    if (!known) effectiveVisitorId = null
+  }
+
   const moderationDecision = getCommentModerationDecision(
     {
       content: input.content,
       guestName: input.guestName,
       guestEmail: input.guestEmail,
       guestLink: input.guestLink,
-      visitorId: input.visitorId ?? null,
+      visitorId: effectiveVisitorId,
     },
-    normalizeCommentModerationRules(settings[COMMENT_MODERATION_RULES_SETTING_KEY]),
+    rules,
   )
 
-  const visitorId = input.visitorId ?? null
-  if (visitorId) {
+  if (effectiveVisitorId) {
     // upsert 避免并发首访 findUnique+create 的 P2002 竞态丢失评论。
     await prisma.visitor.upsert({
-      where: { visitorId },
-      create: { visitorId },
+      where: { visitorId: effectiveVisitorId },
+      create: { visitorId: effectiveVisitorId },
       update: { lastSeenAt: new Date(), visitCount: { increment: 1 } },
     })
   }
@@ -134,7 +155,7 @@ export async function createComment(input: CommentInput, request?: Request) {
       guestName: input.guestName,
       guestEmail: input.guestEmail,
       guestLink: input.guestLink,
-      visitorId,
+      visitorId: effectiveVisitorId,
     },
   })
 

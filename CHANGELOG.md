@@ -14,11 +14,11 @@
 
 - 新增「评论表单」设置（评论页卡片，站点设置 `commentFormSettings`）：「昵称必填」「邮箱必填」两个开关，默认均关闭。服务端在提交时强制校验（`GUEST_NAME_REQUIRED` / `GUEST_EMAIL_REQUIRED`），并经文章页 ctx `commentForm` 暴露给主题；`seanblog-default` 与 Cardinal 主题的评论表单据此为输入框加 `required` 与必填星号。
 
-- 评论审核规则新增「无访客标识的评论标记为垃圾」开关（`commentModerationRules.spamWithoutVisitor`，默认关闭）：前台表单会自动附带访客标识，缺少标识的评论通常来自直接调用接口的机器人，开启后直接判为垃圾而不进入待审核。
+- 评论审核规则新增「无访客标识的评论标记为垃圾」开关（`commentModerationRules.spamWithoutVisitor`，默认关闭）：开启后，没有访客标识、或标识在访问记录中不存在的评论直接判为垃圾（不进入待审核，且以无访客入库、不创建虚假访客）。真人打开文章页时统计脚本已产生访客记录，因此不受影响；需开启访问统计。
 
 ### Fixed
 
-- 前台评论表单（主题渲染、`public/enhance.js` 提交）未附带 `visitorId`，导致所有真实访客通过页面发表的评论在后台都没有访客标识、无法关联访问记录（带 `visitorId` 的 React `CommentForm` 组件并未在公开页使用）。现 `enhance.js` 提交时读取与访问统计相同的 `localStorage` 访客标识并一并提交。
+- 前台评论表单（主题渲染、`public/enhance.js` 提交）未附带 `visitorId`，导致所有真实访客通过页面发表的评论在后台都没有访客标识、无法关联访问记录（带 `visitorId` 的 React `CommentForm` 组件并未在公开页使用）。现访客标识改由访问统计脚本 `analytics.js` 以请求头 `X-SB-Visitor` 附加到同源 `POST` 请求（请求体不再携带，接口只认请求头）。
 - 后台评论列表中填了网址的评论，作者名被错误显示为邮箱（无邮箱时显示「匿名评论」）：链接文字误用了 `guestEmail`。现作者名始终显示昵称（无昵称显示「匿名访客」），有网址时昵称带外链图标可点击跳转；邮箱改为仅在填写时单独显示，不再出现「匿名访客 · 匿名评论」的重复兜底文案。。访客标识链接由裸露的 ID 前 8 位改为「访客详情」文案（悬停显示完整 ID），点击不再触发该行评论的选中。
 
 ## [0.7.4] - 2026-12-12

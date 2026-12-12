@@ -13,6 +13,27 @@
 ;(function () {
   var VISITOR_STORAGE_KEY = 'seanblog:analytics-visitor-id'
 
+  // 为同源 POST 请求附加访客标识请求头（评论提交等），与访问事件共用同一 visitorId。
+  // 放在统计脚本而非业务脚本里，业务脚本（enhance.js）的请求体保持只含业务字段。
+  var nativeFetch = window.fetch
+  if (nativeFetch) {
+    window.fetch = function (input, init) {
+      try {
+        var url = typeof input === 'string' ? input : (input && input.url) || ''
+        var method = String((init && init.method) || (input && input.method) || 'GET').toUpperCase()
+        if (method === 'POST' && url && new URL(url, location.href).origin === location.origin) {
+          var headers = new Headers((init && init.headers) || (typeof input !== 'string' && input && input.headers) || undefined)
+          if (!headers.has('X-SB-Visitor')) {
+            var vid = getVisitorId()
+            if (vid) headers.set('X-SB-Visitor', vid)
+          }
+          init = Object.assign({}, init || {}, { headers: headers })
+        }
+      } catch (e) {}
+      return nativeFetch.call(this, input, init)
+    }
+  }
+
   function getVisitorId() {
     try {
       var existing = window.localStorage.getItem(VISITOR_STORAGE_KEY)

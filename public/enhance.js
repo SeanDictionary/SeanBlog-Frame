@@ -3,7 +3,7 @@
  * 只处理“碰平台 API”的行为。纯展示交互由主题自己的 assets/js 处理。
  *
  * 主题放带 data-sb-* 属性的元素即可获得行为（不挂也能静态展示）：
- *  [data-sb-comment-form]   评论提交 → POST /api/comments (JSON，含全字段与 visitorId)
+ *  [data-sb-comment-form]   评论提交 → POST /api/comments (JSON，含全字段)
  *                           APPROVED 时按 data-sb-comment-target 刷新页面滚回评论区
  *  [data-sb-search]          打开搜索弹窗 → GET /api/search
  */
@@ -143,6 +143,10 @@
   })
 
   // --- 评论提交（JSON，含全部字段）---
+  // 接口：POST /api/comments  Content-Type: application/json
+  // 字段：articleId（文章 id，取自表单 data-article-id）、content、guestName、guestEmail、
+  //       guestLink、parentId（回复时填写，否则留空）
+  // 响应：{ comment: { status } }，status 为 APPROVED / PENDING
   ready(function () {
     document.querySelectorAll('[data-sb-comment-form]').forEach(function (form) {
       form.addEventListener('submit', function (e) {
@@ -157,7 +161,6 @@
           guestEmail: String(fd.get('guestEmail') || '').trim(),
           guestLink: String(fd.get('guestLink') || '').trim(),
           parentId: String(fd.get('parentId') || '').trim(),
-          visitorId: getVisitorId(),
         }
         if (!payload.content.trim()) {
           f.setAttribute('data-state', 'error')
