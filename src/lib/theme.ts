@@ -48,6 +48,8 @@ export type ThemePackageManifest = {
   slug: string
   name: string
   version: string
+  /** 更新清单地址（https），供后台「检查更新 / 更新主题」使用；缺省则不提供更新入口。 */
+  updateUrl?: string
   author?: string
   description?: string
   engine: typeof THEME_ENGINE
@@ -76,6 +78,7 @@ export type ThemePackageSummary = {
   slug: string
   name: string
   version: string
+  updateUrl?: string
   author?: string
   description?: string
   previewImage?: string
@@ -229,6 +232,13 @@ function validateManifest(raw: unknown, expectedSlug?: string): ThemePackageMani
     slug,
     name: assertString(manifest.name, 'name'),
     version: assertString(manifest.version, 'version'),
+    updateUrl: manifest.updateUrl === undefined ? undefined : (() => {
+      const value = assertString(manifest.updateUrl, 'updateUrl')
+      let url: URL
+      try { url = new URL(value) } catch { throw badRequest('Theme manifest updateUrl must be an absolute https URL.', 'INVALID_THEME_MANIFEST') }
+      if (url.protocol !== 'https:') throw badRequest('Theme manifest updateUrl must use https.', 'INVALID_THEME_MANIFEST')
+      return url.toString()
+    })(),
     author: typeof manifest.author === 'string' ? manifest.author : undefined,
     description: typeof manifest.description === 'string' ? manifest.description : undefined,
     engine: manifest.engine === THEME_ENGINE ? THEME_ENGINE : (() => { throw badRequest('Theme engine is not supported.', 'UNSUPPORTED_THEME_ENGINE') })(),
@@ -460,7 +470,7 @@ export function normalizeThemeName(value: unknown) {
 }
 
 /** 简单语义化版本比较；无法解析时返回 0。 */
-function compareSemver(left: string, right: string) {
+export function compareSemver(left: string, right: string) {
   const parse = (value: string) => value.split('.').map((part) => Number.parseInt(part, 10)).filter((n) => Number.isFinite(n))
   const leftParts = parse(left)
   const rightParts = parse(right)
@@ -525,6 +535,7 @@ export async function listThemes(): Promise<ThemePackageSummary[]> {
               slug: manifest.slug,
               name: manifest.name,
               version: manifest.version,
+              updateUrl: manifest.updateUrl,
               author: manifest.author,
               description: manifest.description,
               previewImage: manifest.previewImage,
