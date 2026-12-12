@@ -239,7 +239,12 @@ function validateManifest(raw: unknown, expectedSlug?: string): ThemePackageMani
       if (url.protocol !== 'https:') throw badRequest('Theme manifest updateUrl must use https.', 'INVALID_THEME_MANIFEST')
       return url.toString()
     })(),
-    author: typeof manifest.author === 'string' ? manifest.author : undefined,
+    // author 既可为字符串，也可为 { name, url } 对象（见 theme-development.md §4）
+    author: typeof manifest.author === 'string'
+      ? manifest.author
+      : manifest.author && typeof manifest.author === 'object' && typeof (manifest.author as Record<string, unknown>).name === 'string'
+        ? (manifest.author as { name: string }).name
+        : undefined,
     description: typeof manifest.description === 'string' ? manifest.description : undefined,
     engine: manifest.engine === THEME_ENGINE ? THEME_ENGINE : (() => { throw badRequest('Theme engine is not supported.', 'UNSUPPORTED_THEME_ENGINE') })(),
     engineVersion,
