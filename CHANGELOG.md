@@ -12,6 +12,7 @@
 
 ### Added
 
+- 后台「访客详情」页新增「评论记录」卡片：列出该访客发表过的评论（所属文章、时间、状态、内容），没有评论时不显示。
 - 新增「评论表单」设置（评论页卡片，站点设置 `commentFormSettings`）：「昵称必填」「邮箱必填」两个开关，默认均关闭。服务端在提交时强制校验（`GUEST_NAME_REQUIRED` / `GUEST_EMAIL_REQUIRED`），并经文章页 ctx `commentForm` 暴露给主题；`seanblog-default` 与 Cardinal 主题的评论表单据此为输入框加 `required` 与必填星号。
 
 - 评论审核规则新增「无访客标识的评论标记为垃圾」开关（`commentModerationRules.spamWithoutVisitor`，默认关闭）：开启后，没有访客标识、或标识在访问记录中不存在的评论直接判为垃圾（不进入待审核，且以无访客入库、不创建虚假访客）。真人打开文章页时统计脚本已产生访客记录，因此不受影响；需开启访问统计。

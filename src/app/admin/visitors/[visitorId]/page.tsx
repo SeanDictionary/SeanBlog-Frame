@@ -2,8 +2,11 @@ import Link from 'next/link'
 import type { Route } from 'next'
 
 import { ExternalLink } from '@/components/common/external-link'
+import { CommentItemBody } from '@/components/admin/comment-item-body'
+import { CommentStatusBadge } from '@/components/admin/comment-status-badge'
 import { Card } from '@/components/ui/card'
 import { formatDateTimeShort, formatDurationFull } from '@/lib/format'
+import type { VisitorComment } from '@/lib/services/analytics-service'
 import { getVisitorDetail } from '@/lib/services/analytics-service'
 import { VisitRecordTable } from '@/components/admin/analytics-dashboard'
 
@@ -29,6 +32,17 @@ function StatItem({ label, value }: { label: string; value: string }) {
       <p className="text-sm text-neutral-500">{label}</p>
       <p className="mt-2 text-2xl font-semibold tracking-tight">{value}</p>
     </div>
+  )
+}
+
+function VisitorCommentItem({ comment }: { comment: VisitorComment }) {
+  return (
+    <li className="py-3">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
+        <CommentItemBody comment={comment} showVisitorLink={false} />
+        <CommentStatusBadge status={comment.status} />
+      </div>
+    </li>
   )
 }
 
@@ -165,6 +179,15 @@ export default async function VisitorDetailPage({
           </div>
         </Card>
       </div>
+
+      {data.comments.length > 0 && (
+        <Card className="mt-6">
+          <h2 className="mb-4 font-semibold">评论记录（{data.comments.length}）</h2>
+          <ul className="divide-y divide-neutral-100 dark:divide-neutral-900">
+            {data.comments.map((comment) => <VisitorCommentItem key={comment.id} comment={comment} />)}
+          </ul>
+        </Card>
+      )}
 
       <Card className="mt-6">
         <h2 className="mb-4 font-semibold">最近 10 条访问记录</h2>

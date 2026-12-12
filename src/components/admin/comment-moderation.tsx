@@ -1,13 +1,11 @@
 'use client'
 
 import { useEffect, useState, useTransition } from 'react'
-import Link from 'next/link'
-import type { Route } from 'next'
 
 import { useAdminToast } from '@/components/admin/admin-toast-provider'
-import { ExternalLink } from '@/components/common/external-link'
+import { CommentItemBody } from '@/components/admin/comment-item-body'
+import { CommentStatusBadge } from '@/components/admin/comment-status-badge'
 import { Card } from '@/components/ui/card'
-import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
 
 type Comment = {
@@ -191,31 +189,10 @@ export function CommentModeration({ initialComments, emptyMessage = '当前没�
                       <td className="w-12 px-4 py-5 align-top"><input type="checkbox" checked={isSelected} onChange={() => toggleSelected(comment.id)} aria-label={`选择 ${comment.guestName || '访客'} 的评论`} onClick={(event) => event.stopPropagation()} /></td>
                       <td className="px-4 py-4 align-top">
                         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-2">
-                              {
-                                /^https?:\/\//i.test(comment.guestLink ?? '') ? (
-                                  <ExternalLink href={comment.guestLink ?? ''} className="font-medium text-neutral-950 dark:text-neutral-50 transition-colors hover:text-blue-600 dark:hover:text-blue-300">
-                                    {comment.guestName || '匿名访客'} <i className="fa-solid fa-arrow-up-right-from-square text-[0.625rem]" aria-hidden="true" />
-                                  </ExternalLink>
-                                ) : (
-                                  <span className="font-medium text-neutral-950 dark:text-neutral-50">{comment.guestName || '匿名访客'}</span>
-                                )
-                              }
-                              {comment.guestEmail && (
-                                <span className="text-xs text-neutral-500">{comment.guestEmail}</span>
-                              )}
-                              {comment.visitorId && (
-                                <Link href={`/admin/visitors/${comment.visitorId}` as Route} className="text-xs text-neutral-950 dark:text-neutral-50 transition-colors hover:text-blue-600 dark:hover:text-blue-300" title={`查看访客 ${comment.visitorId} 详情`} onClick={(event) => event.stopPropagation()}>访客详情</Link>
-                              )}
-
-                            </div>
-                            <p className="mt-1 text-xs text-neutral-500">{comment.article?.title ?? '已删除文章'} · {comment.createdAt.toLocaleString('zh-CN')}</p>
-                            <p className="mt-3 whitespace-pre-wrap leading-6 text-neutral-700 dark:text-neutral-300">{comment.content}</p>
-                          </div>
+                          <CommentItemBody comment={comment} />
 
                           <div className="flex flex-col items-start gap-4 lg:items-end">
-                            <StatusBadge status={comment.status} />
+                            <CommentStatusBadge status={comment.status} />
                             <div className="flex shrink-0 flex-wrap justify-end gap-2" onClick={(event) => event.stopPropagation()}>
                               <ActionButtonList
                                 status={comment.status}
@@ -292,21 +269,3 @@ function ActionButton({ action, pending, disabled, onClick, className }: { actio
   )
 }
 
-const statusTone: Record<Comment['status'], BadgeTone> = {
-  PENDING: 'amber',
-  APPROVED: 'green',
-  SPAM: 'orange',
-  TRASHED: 'neutral',
-}
-
-function StatusBadge({ status }: { status: Comment['status'] }) {
-  const copy = { PENDING: '待审核', APPROVED: '已通过', SPAM: '垃圾', TRASHED: '回收站' }[status]
-  const icons = {
-    PENDING: 'fa-regular fa-clock',
-    APPROVED: 'fa-solid fa-check',
-    SPAM: 'fa-solid fa-triangle-exclamation',
-    TRASHED: 'fa-regular fa-trash-can',
-  } satisfies Record<Comment['status'], string>
-
-  return <Badge tone={statusTone[status]} className="inline-flex items-center gap-1.5"><i className={`${icons[status]} text-[0.65rem]`} aria-hidden="true" />{copy}</Badge>
-}

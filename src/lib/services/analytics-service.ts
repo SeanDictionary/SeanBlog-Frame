@@ -844,6 +844,18 @@ export async function getVisitors(query: { page: number; pageSize: number }): Pr
   }
 }
 
+/** 访客详情里的评论摘要（不含邮箱等敏感字段）。 */
+export type VisitorComment = {
+  id: string
+  content: string
+  status: 'PENDING' | 'APPROVED' | 'SPAM' | 'TRASHED'
+  guestName: string | null
+  guestEmail: string | null
+  guestLink: string | null
+  createdAt: Date
+  article: { title: string; slug: string } | null
+}
+
 export type VisitorDetail = {
   visitorId: string
   firstSeenAt: Date
@@ -860,6 +872,7 @@ export type VisitorDetail = {
   topCountries: Array<{ country: string; count: number }>
   topBrowsers: Array<{ browser: string; count: number }>
   topSystems: Array<{ os: string; count: number }>
+  comments: VisitorComment[]
   recentVisits: AnalyticsVisitRecord[]
 }
 
@@ -954,6 +967,12 @@ export async function getVisitorDetail(visitorId: string): Promise<VisitorDetail
   const topBrowsers = [...browserMap.entries()].map(([browser, count]) => ({ browser, count })).sort((a, b) => b.count - a.count)
   const topSystems = [...osMap.entries()].map(([os, count]) => ({ os, count })).sort((a, b) => b.count - a.count)
 
+  const comments = (await prisma.comment.findMany({
+    where: { visitorId },
+    orderBy: { createdAt: 'desc' },
+    include: { article: { select: { title: true, slug: true } } },
+  })).map((c) => ({ id: c.id, content: c.content, status: c.status, guestName: c.guestName, guestEmail: c.guestEmail, guestLink: c.guestLink, createdAt: c.createdAt, article: c.article }))
+
   return {
     visitorId: visitor.visitorId,
     firstSeenAt: visitor.firstSeenAt,
@@ -971,5 +990,6 @@ export async function getVisitorDetail(visitorId: string): Promise<VisitorDetail
     topBrowsers,
     topSystems,
     recentVisits: events.slice(0, 10).map(serializeVisitRecord),
+    comments,
   }
 }
