@@ -421,9 +421,9 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
                   <h3 className="text-base font-semibold">{theme.name}</h3>
                   <p className="mt-1 text-xs text-neutral-500">{theme.author ?? '未知作者'}</p>
                   <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-neutral-500">
-                    <span>v{theme.version}</span>
+                    <span className={`rounded-full border px-2 py-0.5 font-medium ${updateChecks[theme.slug]?.hasUpdate ? 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300' : 'border-green-300 bg-green-50 text-green-700 dark:border-green-700 dark:bg-green-950/40 dark:text-green-300'}`}>v{theme.version}</span>
                     {updateChecks[theme.slug]?.hasUpdate && (
-                      <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-300">有新版本 v{updateChecks[theme.slug]!.latest}</span>
+                      <span className="rounded-full border border-blue-300 bg-blue-50 px-2 py-0.5 text-xs font-medium text-blue-700 dark:border-blue-700 dark:bg-blue-950/40 dark:text-blue-300">New v{updateChecks[theme.slug]!.latest}</span>
                     )}
                     {updateChecks[theme.slug]?.hasUpdate && updateChecks[theme.slug]?.changelog && (
                       <a href={updateChecks[theme.slug]!.changelog} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 hover:underline dark:text-blue-300">更新说明</a>
