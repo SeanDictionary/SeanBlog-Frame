@@ -27,6 +27,8 @@ type UpdateCheck = {
   error?: string
 }
 
+const UPDATE_CHECK_STORAGE_KEY = 'seanblog:theme-update-checks'
+
 type ThemesManagerProps = {
   initialSettings: Setting[]
   availableThemes: ThemePackageSummary[]
@@ -287,6 +289,14 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
     fileInputRef.current?.click()
   }
 
+  function applyUpdateCheck(slug: string, check: UpdateCheck | null) {
+    setUpdateChecks((previous) => {
+      const next = { ...previous, [slug]: check }
+      try { window.sessionStorage.setItem(UPDATE_CHECK_STORAGE_KEY, JSON.stringify(next)) } catch { /* 忽略存储失败 */ }
+      return next
+    })
+  }
+
   /** 按 theme.yaml 的 updateUrl 检查新版本（只读）。 */
   function checkUpdate(theme: ThemePackageSummary) {
     if (!theme.updateUrl || checkingSlug) return
@@ -298,7 +308,7 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
         const response = await fetch(`/api/admin/themes/${encodeURIComponent(theme.slug)}/update-check`)
         const data = (await response.json()) as { check?: UpdateCheck | null; error?: { message?: string } }
         if (!response.ok) throw new Error(data.error?.message ?? '检查更新失败。')
-        setUpdateChecks((previous) => ({ ...previous, [theme.slug]: data.check ?? null }))
+        applyUpdateCheck(theme.slug, data.check ?? null)
         if (data.check?.error) toast.error(data.check.error)
       } catch (error) {
         toast.error(error instanceof Error ? error.message : '检查更新失败。')
@@ -307,6 +317,37 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
       }
     })
   }
+
+  // 进入主题页自动发现新版本（只检查不安装）：先用 sessionStorage 里的上次结果即时显示，
+  // 再在后台对声明了 updateUrl 的主题并行复查；服务端对同一清单有 10 分钟缓存，不会频繁外联。
+  useEffect(() => {
+    try {
+      const stored = window.sessionStorage.getItem(UPDATE_CHECK_STORAGE_KEY)
+      if (stored) setUpdateChecks(JSON.parse(stored) as Record<string, UpdateCheck | null>)
+    } catch { /* 忽略 */ }
+
+    const targets = themes.filter((theme) => theme.updateUrl)
+    if (targets.length === 0) return
+
+    startTransition(async () => {
+      const results = await Promise.all(targets.map(async (theme) => {
+        try {
+          const response = await fetch(`/api/admin/themes/${encodeURIComponent(theme.slug)}/update-check`)
+          const data = (await response.json()) as { check?: UpdateCheck | null }
+          return [theme.slug, response.ok ? data.check ?? null : null] as const
+        } catch {
+          return [theme.slug, null] as const
+        }
+      }))
+      setUpdateChecks((previous) => {
+        const next = { ...previous }
+        for (const [slug, check] of results) next[slug] = check
+        try { window.sessionStorage.setItem(UPDATE_CHECK_STORAGE_KEY, JSON.stringify(next)) } catch { /* 忽略存储失败 */ }
+        return next
+      })
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- 仅在主题列表首次加载时自动检查
+  }, [themes.map((theme) => `${theme.slug}@${theme.version}`).join(',')])
 
   /** 一键更新到清单中的最新版本（管理员确认后执行）。 */
   function performUpdate(theme: ThemePackageSummary, check: UpdateCheck) {
@@ -321,7 +362,7 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
         const data = (await response.json()) as { theme?: { version: string; warnings?: string[] }; error?: { message?: string } }
         if (!response.ok || !data.theme) throw new Error(data.error?.message ?? '更新失败。')
         setThemes((previous) => previous.map((item) => item.slug === theme.slug ? { ...item, version: data.theme!.version } : item))
-        setUpdateChecks((previous) => ({ ...previous, [theme.slug]: null }))
+        applyUpdateCheck(theme.slug, null)
         toast.success(`已更新到 v${data.theme.version}。`)
         for (const warning of data.theme.warnings ?? []) toast.error(warning)
         router.refresh()
