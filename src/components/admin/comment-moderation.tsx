@@ -196,15 +196,17 @@ export function CommentModeration({ initialComments, emptyMessage = '当前没�
                               {
                                 /^https?:\/\//i.test(comment.guestLink ?? '') ? (
                                   <ExternalLink href={comment.guestLink ?? ''} className="font-medium text-neutral-950 dark:text-neutral-50 transition-colors hover:text-blue-600 dark:hover:text-blue-300">
-                                    {comment.guestEmail || '匿名评论'} <i className="fa-solid fa-arrow-up-right-from-square text-[0.625rem]" aria-hidden="true" />
+                                    {comment.guestName || '匿名访客'} <i className="fa-solid fa-arrow-up-right-from-square text-[0.625rem]" aria-hidden="true" />
                                   </ExternalLink>
                                 ) : (
                                   <span className="font-medium text-neutral-950 dark:text-neutral-50">{comment.guestName || '匿名访客'}</span>
                                 )
                               }
-                              <span className="text-xs text-neutral-500">{comment.guestEmail || '匿名评论'}</span>
+                              {comment.guestEmail && (
+                                <span className="text-xs text-neutral-500">{comment.guestEmail}</span>
+                              )}
                               {comment.visitorId && (
-                                <Link href={`/admin/visitors/${comment.visitorId}` as Route} className="text-xs text-neutral-950 dark:text-neutral-50 transition-colors hover:text-blue-600 dark:hover:text-blue-300" title={comment.visitorId}>{comment.visitorId.slice(0, 8)}…</Link>
+                                <Link href={`/admin/visitors/${comment.visitorId}` as Route} className="text-xs text-neutral-950 dark:text-neutral-50 transition-colors hover:text-blue-600 dark:hover:text-blue-300" title={`查看访客 ${comment.visitorId} 详情`} onClick={(event) => event.stopPropagation()}>访客详情</Link>
                               )}
 
                             </div>
