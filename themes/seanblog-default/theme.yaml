@@ -2,7 +2,7 @@ slug: seanblog-default
 name: SeanBlog Default
 version: 2.1.0
 author:
-  name: SeanBlog Frame
+  name: SeanDictionary
 description: 默认主题，内容优先、原生组件、柔和边框、低干扰交互。
 engine: seanblog-theme
 engineVersion: 2

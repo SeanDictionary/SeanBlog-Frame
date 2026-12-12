@@ -143,6 +143,15 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
       : [...previous, setting])
   }
 
+  /** 点击非当前主题的卡片切换主题，确认后生效，避免误触。 */
+  function switchThemeByCardClick(event: React.MouseEvent, theme: ThemePackageSummary) {
+    // 卡片内按钮 / 链接 / 控件的点击不触发切换
+    if ((event.target as HTMLElement).closest('button, a, input, select, textarea, label')) return
+    if (isPending || theme.slug === activeTheme) return
+    if (!window.confirm(`切换到主题「${theme.name}」？前台将立即使用该主题。`)) return
+    saveSetting('activeTheme', theme.slug)
+  }
+
   function saveSetting(key: string, value: unknown) {
     startTransition(async () => {
       
@@ -400,7 +409,12 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
         </div>
         <div className="mt-6 grid gap-4 md:grid-cols-3">
           {themes.map((theme) => (
-            <article key={theme.slug} className={`rounded-lg border p-4 ${theme.slug === activeTheme ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/30' : 'border-neutral-200 dark:border-neutral-800'}`}>
+            <article
+              key={theme.slug}
+              onClick={(event) => switchThemeByCardClick(event, theme)}
+              title={theme.slug === activeTheme ? '当前主题' : '点击切换到该主题'}
+              className={`rounded-lg border p-4 transition-colors ${theme.slug === activeTheme ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/30' : 'cursor-pointer border-neutral-200 hover:border-neutral-400 dark:border-neutral-800 dark:hover:border-neutral-600'}`}
+            >
               <div className="h-2 rounded-t bg-linear-to-r from-accent via-accent-hover to-accent-subtle" />
               <div className="mt-4 flex items-start justify-between gap-3">
                 <div>
@@ -425,7 +439,6 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
                       <button type="button" disabled={isPending} onClick={() => startUpdate(theme)} className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700" title="上传新版主题包覆盖当前版本">上传更新</button>
                       <button type="button" onClick={() => { setIncludeSettingsOnExport(false); setExportTarget(theme) }} className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700">导出</button>
                     </>}
-                    <button type="button" disabled={isPending || theme.slug === activeTheme} onClick={() => saveSetting('activeTheme', theme.slug)} className="rounded bg-neutral-950 px-2 py-1 text-white disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-950">启用</button>
                     {theme.slug !== 'seanblog-default' &&
                       <button type="button" disabled={isPending || theme.slug === activeTheme} onClick={() => deleteTheme(theme)} className="rounded border border-red-200 px-2 py-1 text-red-600 disabled:opacity-50 dark:border-red-900/60">卸载</button>
                     }
