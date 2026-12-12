@@ -396,6 +396,7 @@ sidebarData: {
     replies: [{ id, content, author, link, createdAt, replyToAuthor }]
   }],
   commentsMode: 'enabled'|'readonly'|'disabled',
+  commentForm: { requireGuestName: boolean, requireGuestEmail: boolean },   // 昵称 / 邮箱是否必填（后台「评论表单」设置），用于给表单项加 required 与必填标记
 }
 ```
 
@@ -497,6 +498,8 @@ block helper 的 `{{else}}` 分支可选。示例：
   <p data-sb-comment-status></p>    <!-- 可选：状态提示位 -->
 </form>
 ```
+
+提交时平台脚本自动附带 `visitorId`（与访问统计共用 `localStorage` 中的访客标识），使评论能归属到后台「访客详情」中的同一个访客；主题无需额外处理。
 
 平台脚本行为：
 

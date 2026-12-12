@@ -2,6 +2,8 @@ export const COMMENT_MODERATION_RULES_SETTING_KEY = 'commentModerationRules'
 
 export type CommentModerationRules = {
   autoApprove: boolean
+  /** 没有访客标识的评论直接判为垃圾。前台表单会自动附带 visitorId，缺失通常意味着绕过页面直接调用接口。 */
+  spamWithoutVisitor: boolean
   blacklist: string[]
 }
 
@@ -17,6 +19,7 @@ type ParsedBlacklistRule =
 
 export const DEFAULT_COMMENT_MODERATION_RULES: CommentModerationRules = {
   autoApprove: false,
+  spamWithoutVisitor: false,
   blacklist: [],
 }
 
@@ -137,18 +140,19 @@ export function normalizeCommentModerationRules(value: unknown): CommentModerati
     return DEFAULT_COMMENT_MODERATION_RULES
   }
 
-  const raw = value as { autoApprove?: unknown; blacklist?: unknown }
+  const raw = value as { autoApprove?: unknown; spamWithoutVisitor?: unknown; blacklist?: unknown }
   const blacklist = Array.isArray(raw.blacklist)
     ? raw.blacklist.map((item) => String(item).trim()).filter(Boolean)
     : []
 
   return {
     autoApprove: raw.autoApprove === true,
+    spamWithoutVisitor: raw.spamWithoutVisitor === true,
     blacklist: [...new Set(blacklist)],
   }
 }
 
-export function getCommentModerationDecision(input: { content: string; guestName?: string | null; guestEmail?: string | null; guestLink?: string | null }, rules: CommentModerationRules): CommentModerationDecision {
+export function getCommentModerationDecision(input: { content: string; guestName?: string | null; guestEmail?: string | null; guestLink?: string | null; visitorId?: string | null }, rules: CommentModerationRules): CommentModerationDecision {
   const rawText = [input.content, input.guestName, input.guestEmail, input.guestLink]
     .filter(Boolean)
     .join('\n')
@@ -162,6 +166,10 @@ export function getCommentModerationDecision(input: { content: string; guestName
   })
 
   if (hasBlacklistedTerm) {
+    return { status: 'SPAM', isSpam: true }
+  }
+
+  if (rules.spamWithoutVisitor && !input.visitorId) {
     return { status: 'SPAM', isSpam: true }
   }
 

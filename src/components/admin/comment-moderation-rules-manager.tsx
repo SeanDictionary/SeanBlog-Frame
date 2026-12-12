@@ -22,6 +22,7 @@ export function CommentModerationRulesManager({ initialRules }: CommentModeratio
   function save(formData: FormData) {
     const nextRules: CommentModerationRules = {
       autoApprove: formData.get('autoApprove') === 'on',
+      spamWithoutVisitor: formData.get('spamWithoutVisitor') === 'on',
       blacklist: parseCommentBlacklistText(String(formData.get('blacklist') ?? '')),
     }
 
@@ -61,19 +62,23 @@ export function CommentModerationRulesManager({ initialRules }: CommentModeratio
   }
 
   return (
-    <Card padding="md" className="mb-7">
+    <Card padding="md">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <h2 className="font-semibold">黑名单自动审批</h2>
         {message && <p className="text-sm text-neutral-500" role="status">{message}</p>}
       </div>
 
       <form action={save} className="mt-5 grid gap-4">
-        <label className="inline-flex items-start gap-2 text-sm font-medium">
-          <input name="autoApprove" type="checkbox" defaultChecked={rules.autoApprove} className="mt-0.5" />
-          <span>
-            <span className="block">默认通过未命中评论</span>
-          </span>
-        </label>
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
+          <label className="inline-flex items-center gap-2 text-sm font-medium">
+            <input name="autoApprove" type="checkbox" defaultChecked={rules.autoApprove} />
+            默认通过未命中评论
+          </label>
+          <label className="inline-flex items-center gap-2 text-sm font-medium">
+            <input name="spamWithoutVisitor" type="checkbox" defaultChecked={rules.spamWithoutVisitor} />
+            无访客标识的评论标记为垃圾
+          </label>
+        </div>
         <label className="grid gap-1.5 text-sm font-medium">
           <textarea
             name="blacklist"

@@ -102,6 +102,7 @@ export async function createComment(input: CommentInput, request?: Request) {
       guestName: input.guestName,
       guestEmail: input.guestEmail,
       guestLink: input.guestLink,
+      visitorId: input.visitorId ?? null,
     },
     normalizeCommentModerationRules(settings[COMMENT_MODERATION_RULES_SETTING_KEY]),
   )

@@ -3,11 +3,30 @@
  * 只处理“碰平台 API”的行为。纯展示交互由主题自己的 assets/js 处理。
  *
  * 主题放带 data-sb-* 属性的元素即可获得行为（不挂也能静态展示）：
- *  [data-sb-comment-form]   评论提交 → POST /api/comments (JSON，含全字段)
+ *  [data-sb-comment-form]   评论提交 → POST /api/comments (JSON，含全字段与 visitorId)
  *                           APPROVED 时按 data-sb-comment-target 刷新页面滚回评论区
  *  [data-sb-search]          打开搜索弹窗 → GET /api/search
  */
 ;(function () {
+  // 与 analytics.js / lib/client/identity.ts 共用同一个 key，使评论与访问记录归属同一访客。
+  var VISITOR_STORAGE_KEY = 'seanblog:analytics-visitor-id'
+
+  function getVisitorId() {
+    try {
+      var existing = window.localStorage.getItem(VISITOR_STORAGE_KEY)
+      if (existing) return existing
+      var value = window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() :
+        'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
+          var r = (Math.random() * 16) | 0
+          return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16)
+        })
+      window.localStorage.setItem(VISITOR_STORAGE_KEY, value)
+      return value
+    } catch (e) {
+      return ''
+    }
+  }
+
   function ready(fn) {
     if (document.readyState !== 'loading') fn()
     else document.addEventListener('DOMContentLoaded', fn)
@@ -138,6 +157,7 @@
           guestEmail: String(fd.get('guestEmail') || '').trim(),
           guestLink: String(fd.get('guestLink') || '').trim(),
           parentId: String(fd.get('parentId') || '').trim(),
+          visitorId: getVisitorId(),
         }
         if (!payload.content.trim()) {
           f.setAttribute('data-state', 'error')
