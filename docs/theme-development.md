@@ -624,7 +624,7 @@ Shiki 语法高亮，**双主题** `github-light` / `github-dark`：浅色颜色
 
 #### 10.5.3 数学公式（KaTeX）
 
-服务端 `rehype-katex` 渲染为带 `katex-*` 类名的 HTML。语法：行内 `$...$`、块级 `$$...$$`。样式由 `{{{katex_css_link}}}` 注入 KaTeX CDN `<link>`（**仅当文章含公式时非空**），主题需在 `<head>` 输出该字段。
+服务端 `rehype-katex` 渲染为带 `katex-*` 类名的 HTML（管线中 `rehype-sanitize` 位于 `rehype-katex` 之前，KaTeX 输出含方程组高括号、箭头等所需的 `<svg>`，不受净化影响）。语法：行内 `$...$`、块级 `$$...$$`。样式由 `{{{katex_css_link}}}` 注入 KaTeX CDN `<link>`（**仅当文章含公式时非空**），主题需在 `<head>` 输出该字段。
 
 #### 10.5.4 标题与目录
 

@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { useAdminToast } from '@/components/admin/admin-toast-provider'
 import type { ArticleCommentsMode } from '@/lib/comment-settings'
 import { createSlugFromTitle } from '@/lib/content/pinyin-slug'
+import { KATEX_CDN_CSS } from '@/lib/content/math-css'
 import { formatMonthDayTime } from '@/lib/format'
 
 type ArticleStatus = 'DRAFT' | 'PUBLISHED' | 'ARCHIVED'
@@ -899,6 +900,8 @@ export function ArticleEditor({ article, categories, tags }: ArticleEditorProps)
               <p className="mb-6 text-xs text-neutral-500" role="status">{previewStatus}</p>
               {previewThemeCss && <style dangerouslySetInnerHTML={{ __html: previewThemeCss }} />}
               {previewCalloutCss && <style dangerouslySetInnerHTML={{ __html: previewCalloutCss }} />}
+              {/* 预览 HTML 由服务端 rehype-katex 渲染，需与前台同样的 KaTeX CSS（隐藏 MathML、定位公式 span） */}
+              <link rel="stylesheet" href={KATEX_CDN_CSS} precedence="default" />
               {previewHtml ? <div className="article-content" dangerouslySetInnerHTML={{ __html: previewHtml }} /> : <p className="text-sm text-neutral-500">输入 Markdown 后显示预览。</p>}
             </div>
             <textarea

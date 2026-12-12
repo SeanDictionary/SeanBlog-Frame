@@ -10,6 +10,12 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- 文章公式（方程组、矩阵、行列式等）渲染缺部件：Markdown 管线原先先 `rehype-katex` 再 `rehype-sanitize`，净化白名单不含 `svg`/`path`，KaTeX 为方程组高括号、`\vec` 等箭头、超高矩阵定界符生成的内联 SVG 被整段删除（线上 `math-for-crypto-linear-algebra` 一篇即丢失 69 个 SVG）。现把 `rehype-sanitize` 调整到 `rehype-katex` 之前：净化面对的仍是 Markdown 原始 HTML，KaTeX 产出的可信标记不再被删减；脚本 / 事件属性等恶意内容净化行为不变。已保存文章的 `contentHtml` 为保存时预渲染，需在后台调用 `POST /api/admin/articles/backfill-search?force=1` 全量重渲染一次（或在编辑器重新保存）才能生效。
+- 后台文章编辑器预览未加载 KaTeX CSS，公式以 MathML 与 HTML 两套同时显示、字体错位。现预览容器注入 KaTeX 样式表，与前台一致。
+- KaTeX CDN 样式表版本（0.16.9）与服务端渲染用的 `katex`（0.18.5）不一致，现对齐为 0.18.5。
+
 ## [0.7.3] - 2026-12-03
 
 ### Added

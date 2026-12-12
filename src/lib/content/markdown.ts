@@ -248,7 +248,10 @@ const processor = unified()
   .use(remarkCardDirectives)
   .use(remarkRehype, { allowDangerousHtml: true })
   .use(rehypeRaw)
-  .use(rehypeKatex)
+  // 净化必须排在 rehype-katex 之前：此时文档里只有 Markdown 转出的原始 HTML，
+  // 公式仍是 remark-math 留下的占位元素（<code class="language-math …">）。
+  // KaTeX 之后生成的标记（含方程组高括号、向量箭头等所需的 <svg>/<path>）
+  // 是程序自己产出的可信内容，不应再被净化器删减。
   .use(rehypeSanitize, {
     ...defaultSchema,
     tagNames: [
@@ -306,6 +309,7 @@ const processor = unified()
       src: ['http', 'https'],
     },
   })
+  .use(rehypeKatex)
   .use(rehypeShiki, {
     // Dual themes: light colors render inline; dark colors ship as --shiki-dark
     // CSS variables, switched by [data-theme="dark"] in the theme stylesheet.
