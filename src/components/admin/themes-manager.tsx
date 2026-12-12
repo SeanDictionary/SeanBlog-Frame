@@ -18,6 +18,15 @@ type Setting = {
   value: unknown
 }
 
+type UpdateCheck = {
+  current: string
+  latest: string | null
+  hasUpdate: boolean
+  changelog?: string
+  checkedAt: string
+  error?: string
+}
+
 type ThemesManagerProps = {
   initialSettings: Setting[]
   availableThemes: ThemePackageSummary[]
@@ -73,6 +82,9 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
   const [includeSettingsOnExport, setIncludeSettingsOnExport] = useState(false)
   const [pendingImportFile, setPendingImportFile] = useState<File | null>(null)
   const [exportTarget, setExportTarget] = useState<ThemePackageSummary | null>(null)
+  const [updateChecks, setUpdateChecks] = useState<Record<string, UpdateCheck | null>>({})
+  const [checkingSlug, setCheckingSlug] = useState<string | null>(null)
+  const [updatingSlug, setUpdatingSlug] = useState<string | null>(null)
   const [themeSettingsState, setThemeSettingsState] = useState<Record<string, unknown>>(themeSettings)
   const [isPending, startTransition] = useTransition()
   const activeTheme = getActiveThemeSlug(settings)
@@ -266,6 +278,52 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
     fileInputRef.current?.click()
   }
 
+  /** 按 theme.yaml 的 updateUrl 检查新版本（只读）。 */
+  function checkUpdate(theme: ThemePackageSummary) {
+    if (!theme.updateUrl || checkingSlug) return
+    setCheckingSlug(theme.slug)
+    setUpdateChecks((previous) => ({ ...previous, [theme.slug]: null }))
+
+    startTransition(async () => {
+      try {
+        const response = await fetch(`/api/admin/themes/${encodeURIComponent(theme.slug)}/update-check`)
+        const data = (await response.json()) as { check?: UpdateCheck | null; error?: { message?: string } }
+        if (!response.ok) throw new Error(data.error?.message ?? '检查更新失败。')
+        setUpdateChecks((previous) => ({ ...previous, [theme.slug]: data.check ?? null }))
+        if (data.check?.error) toast.error(data.check.error)
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : '检查更新失败。')
+      } finally {
+        setCheckingSlug(null)
+      }
+    })
+  }
+
+  /** 一键更新到清单中的最新版本（管理员确认后执行）。 */
+  function performUpdate(theme: ThemePackageSummary, check: UpdateCheck) {
+    if (!check.latest || updatingSlug) return
+    const confirmed = window.confirm(`将 ${theme.name} 从 v${theme.version} 更新到 v${check.latest}。\n后台已保存的个性化设置会保留，是否继续？`)
+    if (!confirmed) return
+
+    setUpdatingSlug(theme.slug)
+    startTransition(async () => {
+      try {
+        const response = await fetch(`/api/admin/themes/${encodeURIComponent(theme.slug)}/update`, { method: 'POST' })
+        const data = (await response.json()) as { theme?: { version: string; warnings?: string[] }; error?: { message?: string } }
+        if (!response.ok || !data.theme) throw new Error(data.error?.message ?? '更新失败。')
+        setThemes((previous) => previous.map((item) => item.slug === theme.slug ? { ...item, version: data.theme!.version } : item))
+        setUpdateChecks((previous) => ({ ...previous, [theme.slug]: null }))
+        toast.success(`已更新到 v${data.theme.version}。`)
+        for (const warning of data.theme.warnings ?? []) toast.error(warning)
+        router.refresh()
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : '更新失败。')
+      } finally {
+        setUpdatingSlug(null)
+      }
+    })
+  }
+
   function startUpdate(theme: ThemePackageSummary) {
     setImportMode('update')
     setUpdateTarget(theme)
@@ -345,11 +403,26 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
             <article key={theme.slug} className={`rounded-lg border p-4 ${theme.slug === activeTheme ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/30' : 'border-neutral-200 dark:border-neutral-800'}`}>
               <div className="h-2 rounded-t bg-linear-to-r from-accent via-accent-hover to-accent-subtle" />
               <div className="mt-4 flex items-start justify-between gap-3">
-                <div><h3 className="text-base font-semibold">{theme.name}</h3><p className="mt-1 text-xs text-neutral-500">{theme.author ?? '未知作者'}</p><p className="mt-1 text-xs text-neutral-500">v{theme.version}</p></div>
+                <div>
+                  <h3 className="text-base font-semibold">{theme.name}</h3>
+                  <p className="mt-1 text-xs text-neutral-500">{theme.author ?? '未知作者'}</p>
+                  <p className="mt-1 flex flex-wrap items-center gap-2 text-xs text-neutral-500">
+                    <span>v{theme.version}</span>
+                    {updateChecks[theme.slug]?.hasUpdate && (
+                      <span className="rounded-full bg-blue-100 px-2 py-0.5 text-xs font-medium text-blue-700 dark:bg-blue-950 dark:text-blue-300">有新版本 v{updateChecks[theme.slug]!.latest}</span>
+                    )}
+                    {updateChecks[theme.slug]?.hasUpdate && updateChecks[theme.slug]?.changelog && (
+                      <a href={updateChecks[theme.slug]!.changelog} target="_blank" rel="noopener noreferrer" className="text-xs text-blue-600 hover:underline dark:text-blue-300">更新说明</a>
+                    )}
+                  </p>
+                </div>
                 <div className="grid grid-cols-2 justify-end gap-2 text-xs">
                     {theme.slug !== 'seanblog-default' &&
                     <>
-                      <button type="button" disabled={isPending} onClick={() => startUpdate(theme)} className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700">更新</button>
+                      {theme.updateUrl && (updateChecks[theme.slug]?.hasUpdate
+                        ? <button type="button" disabled={isPending || !!updatingSlug} onClick={() => performUpdate(theme, updateChecks[theme.slug]!)} className="rounded bg-blue-600 px-2 py-1 text-white disabled:opacity-60 dark:bg-blue-500">{updatingSlug === theme.slug ? '更新中…' : '在线更新'}</button>
+                        : <button type="button" disabled={isPending || !!checkingSlug} onClick={() => checkUpdate(theme)} className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700">{checkingSlug === theme.slug ? '检查中…' : '检查更新'}</button>)}
+                      <button type="button" disabled={isPending} onClick={() => startUpdate(theme)} className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700" title="上传新版主题包覆盖当前版本">上传更新</button>
                       <button type="button" onClick={() => { setIncludeSettingsOnExport(false); setExportTarget(theme) }} className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700">导出</button>
                     </>}
                     <button type="button" disabled={isPending || theme.slug === activeTheme} onClick={() => saveSetting('activeTheme', theme.slug)} className="rounded bg-neutral-950 px-2 py-1 text-white disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-950">启用</button>

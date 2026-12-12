@@ -151,6 +151,7 @@ description: "..."           # 可选
 engine: seanblog-theme       # 必需，必须为字面量 seanblog-theme，否则拒绝安装
 engineVersion: 2             # 必需，正整数；> 当前引擎版本(2) 则以"需要更新引擎"拒绝
 previewImage: preview.png    # 可选，后台主题库展示图（相对包内路径）
+updateUrl: https://example.com/my-theme.json   # 可选，更新清单地址（必须 https），缺省则后台不提供在线更新
 base: seanblog-default       # 可选，缺失模板/partial 的继承基主题
 assets:
   css: assets/theme.css      # 可选，主样式相对路径（缺省回退 assets/theme.css）
@@ -174,6 +175,25 @@ settingsVersion: 1           # 可选，设置 schema 版本号（用于设置�
 ---
 
 ## 5. 设置 `settingsSchema`
+
+#### 在线更新（`updateUrl`）
+
+声明 `updateUrl` 后，后台主题页会出现「检查更新」按钮；清单版本高于本地时显示「有新版本」并提供「在线更新」按钮，由管理员手动触发，平台不会自动更新。更新清单为 JSON：
+
+```json
+{
+  "slug": "my-theme",
+  "version": "1.1.0",
+  "zip": "https://example.com/my-theme-1.1.0.zip",
+  "sha256": "<zip 的 sha256 十六进制>",
+  "changelog": "https://example.com/CHANGELOG.md",
+  "publishedAt": "2026-01-01T00:00:00Z"
+}
+```
+
+- `zip` 必须为 https，平台下载后校验 sha256、包大小（≤ 20 MB）以及包内 `theme.yaml` 的 `slug` 与清单一致，任一不符拒绝安装。
+- 安装走与后台上传相同的更新模式：保留后台已保存的个性化设置、清理模板缓存，版本降级会提示。
+- 官方主题（Themes 仓库）由 CI 在每次发布时生成 `releases/download/latest/<slug>.json`，`updateUrl` 直接指向该地址即可。
 
 后台 `/admin/themes` 的设置面板由 `theme.yaml.settingsSchema` 驱动。保存的值在读取时与 `theme.yaml` 默认值合并，注入模板 ctx 的 **`theme.config.*`**；声明了 `cssVariable` 的项会自动写入 `:root` 注入到 `<head>`。
 

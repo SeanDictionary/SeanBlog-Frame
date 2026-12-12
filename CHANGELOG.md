@@ -12,6 +12,7 @@
 
 ### Added
 
+- 后台主题页支持「检查更新 / 在线更新」：主题包可在 `theme.yaml` 声明 `updateUrl`（https 更新清单，含版本 / zip 地址 / sha256 / changelog）。检查为只读操作；更新由管理员手动触发，平台重新拉取清单、校验 sha256 / 包大小 / slug 后，复用主题包更新模式安装（保留个性化设置、清理模板缓存），并记录操作日志。未声明 `updateUrl` 的主题不显示相关入口。
 - 后台「访客详情」页新增「评论记录」卡片：列出该访客发表过的评论（所属文章、时间、状态、内容），没有评论时不显示。
 - 新增「评论表单」设置（评论页卡片，站点设置 `commentFormSettings`）：「昵称必填」「邮箱必填」两个开关，默认均关闭。服务端在提交时强制校验（`GUEST_NAME_REQUIRED` / `GUEST_EMAIL_REQUIRED`），并经文章页 ctx `commentForm` 暴露给主题；`seanblog-default` 与 Cardinal 主题的评论表单据此为输入框加 `required` 与必填星号。
 
