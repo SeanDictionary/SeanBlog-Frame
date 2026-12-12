@@ -87,6 +87,7 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
   const [updateChecks, setUpdateChecks] = useState<Record<string, UpdateCheck | null>>({})
   const [checkingSlug, setCheckingSlug] = useState<string | null>(null)
   const [updatingSlug, setUpdatingSlug] = useState<string | null>(null)
+  const [onlineUpdateTarget, setOnlineUpdateTarget] = useState<{ theme: ThemePackageSummary; check: UpdateCheck } | null>(null)
   const [themeSettingsState, setThemeSettingsState] = useState<Record<string, unknown>>(themeSettings)
   const [isPending, startTransition] = useTransition()
   const activeTheme = getActiveThemeSlug(settings)
@@ -349,12 +350,17 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
     // eslint-disable-next-line react-hooks/exhaustive-deps -- 仅在主题列表首次加载时自动检查
   }, [themes.map((theme) => `${theme.slug}@${theme.version}`).join(',')])
 
-  /** 一键更新到清单中的最新版本（管理员确认后执行）。 */
+  /** 打开在线更新确认弹窗；实际安装在 confirmOnlineUpdate 中执行。 */
   function performUpdate(theme: ThemePackageSummary, check: UpdateCheck) {
     if (!check.latest || updatingSlug) return
-    const confirmed = window.confirm(`将 ${theme.name} 从 v${theme.version} 更新到 v${check.latest}。\n后台已保存的个性化设置会保留，是否继续？`)
-    if (!confirmed) return
+    setOnlineUpdateTarget({ theme, check })
+  }
 
+  function confirmOnlineUpdate() {
+    const target = onlineUpdateTarget
+    if (!target || updatingSlug) return
+    const { theme } = target
+    setOnlineUpdateTarget(null)
     setUpdatingSlug(theme.slug)
     startTransition(async () => {
       try {
@@ -586,6 +592,26 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
             <div className="mt-6 flex justify-end gap-2">
               <button type="button" onClick={() => setExportTarget(null)} className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium dark:border-neutral-700">取消</button>
               <button type="button" onClick={() => exportTheme(exportTarget, includeSettingsOnExport)} className="rounded-md bg-neutral-950 px-4 py-2 text-sm font-medium text-white dark:bg-neutral-100 dark:text-neutral-950">开始导出</button>
+            </div>
+          </div>
+        </div>
+      )}
+      {onlineUpdateTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="online-update-title">
+          <div className="w-full max-w-md rounded-xl border border-neutral-200 bg-white p-6 shadow-xl dark:border-neutral-800 dark:bg-neutral-950">
+            <h2 id="online-update-title" className="text-lg font-semibold">在线更新 {onlineUpdateTarget.theme.name}</h2>
+            <p className="mt-2 text-sm text-neutral-500">
+              版本：<span className="font-mono text-neutral-700 dark:text-neutral-300">v{onlineUpdateTarget.theme.version}</span>
+              <i className="fa-solid fa-arrow-right mx-2 text-xs text-neutral-400" aria-hidden="true" />
+              <span className="rounded-full border border-blue-300 bg-blue-50 px-2 py-0.5 font-mono text-xs font-medium text-blue-700 dark:border-blue-700 dark:bg-blue-950/40 dark:text-blue-300">v{onlineUpdateTarget.check.latest}</span>
+            </p>
+            <p className="mt-3 text-sm leading-6 text-neutral-500">将从主题声明的更新源下载新版主题包，校验完整性后覆盖当前版本。后台已保存的主题个性化设置会保留。</p>
+            {onlineUpdateTarget.check.changelog && (
+              <a href={onlineUpdateTarget.check.changelog} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm text-blue-600 hover:underline dark:text-blue-300">查看更新说明 <i className="fa-solid fa-arrow-up-right-from-square ml-1 text-[0.625rem]" aria-hidden="true" /></a>
+            )}
+            <div className="mt-6 flex justify-end gap-2">
+              <button type="button" onClick={() => setOnlineUpdateTarget(null)} className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium dark:border-neutral-700">取消</button>
+              <button type="button" disabled={isPending} onClick={confirmOnlineUpdate} className="rounded-md bg-neutral-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-950">{isPending ? '更新中…' : '开始更新'}</button>
             </div>
           </div>
         </div>
