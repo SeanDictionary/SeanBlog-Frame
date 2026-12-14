@@ -509,6 +509,7 @@ Callout 样式有三层兜底链：后台 `calloutCustomCss`（此处编辑）�
 | 站点描述 `siteDescription` | SEO meta、RSS | — |
 | 站点 URL `siteUrl` | sitemap、RSS、绝对链接，**生产务必配置** | `http://localhost:3000` |
 | 站点图标 `siteIcon` | favicon URL | — |
+| 页面标题模板 `titleTemplate` | 前台内页 `<title>` 格式，占位符 `{title}` / `{category}` / `{site}`，空占位符连同分隔符移除 | `{title} \| {site}` |
 
 ### 12.2 访问统计与隐私
 

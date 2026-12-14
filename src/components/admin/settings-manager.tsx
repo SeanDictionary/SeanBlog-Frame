@@ -6,6 +6,7 @@ import { useState, useTransition } from 'react'
 import { useAdminToast } from '@/components/admin/admin-toast-provider'
 import { Card } from '@/components/ui/card'
 import { REDIRECT_RULES_SETTING_KEY, formatRedirectRulesError, redirectRulesSchema } from '@/lib/redirect-rules'
+import { DEFAULT_TITLE_TEMPLATE, MAX_TITLE_TEMPLATE_LENGTH, TITLE_TEMPLATE_SETTING_KEY } from '@/lib/seo-title'
 
 type Setting = {
   id: string
@@ -59,6 +60,7 @@ const EXCLUDED_SETTING_KEYS = new Set([
   'siteDescription',
   'siteUrl',
   'siteIcon',
+  TITLE_TEMPLATE_SETTING_KEY,
   'articleCommentsMode',
   'commentModerationRules',
   OPERATION_LOG_RETENTION_SETTING_KEY,
@@ -236,7 +238,7 @@ export function SettingsManager({ initialSettings }: SettingsManagerProps) {
       <Card padding="lg">
         <form id="site-info-form" action={(formData) => {
           saveSiteInfo(
-            ['siteName', 'siteDescription', 'siteUrl', 'siteIcon'].map((key) => ({ key, value: String(formData.get(key) ?? '') }))
+            ['siteName', 'siteDescription', 'siteUrl', 'siteIcon', TITLE_TEMPLATE_SETTING_KEY].map((key) => ({ key, value: String(formData.get(key) ?? '') }))
           )
         }} className="grid gap-5">
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -247,7 +249,7 @@ export function SettingsManager({ initialSettings }: SettingsManagerProps) {
             <button type="submit" disabled={isPending} className="rounded-md bg-neutral-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-950">保存</button>
           </div>
           <div className="grid gap-4">
-            {['siteName', 'siteDescription', 'siteUrl', 'siteIcon'].map((key) => {
+            {['siteName', 'siteDescription', 'siteUrl', 'siteIcon', TITLE_TEMPLATE_SETTING_KEY].map((key) => {
               const setting = settings.find((item) => item.key === key)
               const currentValue = setting ? stringifyValue(setting.value) : ''
               const displayValue = !currentValue
@@ -257,7 +259,9 @@ export function SettingsManager({ initialSettings }: SettingsManagerProps) {
                     ? 'Personal blog powered by SeanBlog Frame.'
                     : key === 'siteUrl'
                       ? 'http://localhost:3000'
-                      : ''
+                      : key === TITLE_TEMPLATE_SETTING_KEY
+                        ? DEFAULT_TITLE_TEMPLATE
+                        : ''
                 : currentValue
 
               return (
@@ -266,6 +270,7 @@ export function SettingsManager({ initialSettings }: SettingsManagerProps) {
                   <input
                     name={key}
                     defaultValue={displayValue}
+                    maxLength={key === TITLE_TEMPLATE_SETTING_KEY ? MAX_TITLE_TEMPLATE_LENGTH : undefined}
                     className="h-10 rounded-md border border-neutral-300 bg-white px-3 text-sm outline-none dark:border-neutral-700 dark:bg-neutral-900"
                   />
                   <p className="text-xs text-neutral-500">
@@ -273,6 +278,7 @@ export function SettingsManager({ initialSettings }: SettingsManagerProps) {
                     {key === 'siteDescription' && '用于 SEO meta description 和 RSS feed'}
                     {key === 'siteUrl' && '用于 Sitemap、RSS 和文章绝对链接，生产环境务必正确配置'}
                     {key === 'siteIcon' && '站点图标 URL（favicon），用于前台与后台浏览器标签图标'}
+                    {key === TITLE_TEMPLATE_SETTING_KEY && `前台页面 <title> 模板，占位符 {title}（页面标题）、{category}（文章分类名）、{site}（站点名称）；为空的占位符会连同相邻分隔符一起移除。文章填写了 SEO 标题时不走此模板。留空恢复默认 ${DEFAULT_TITLE_TEMPLATE}`}
                   </p>
                 </div>
               )

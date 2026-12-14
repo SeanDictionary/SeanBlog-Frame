@@ -286,7 +286,7 @@ model SiteSetting {
 }
 ```
 
-站点信息相关 key：`siteName`、`siteDescription`、`siteUrl`、`siteIcon`（站点图标 URL，注入到前台主题 `<head>` 与后台 root layout 的 `<link rel="icon">`）。其余 key 含 `activeTheme`、`publicFooter*`、访问统计、操作日志保留天数、评论审核规则 `commentModerationRules` 等。
+站点信息相关 key：`siteName`、`siteDescription`、`siteUrl`、`siteIcon`（站点图标 URL，注入到前台主题 `<head>` 与后台 root layout 的 `<link rel="icon">`）、`titleTemplate`（前台内页 `<title>` 模板，占位符 `{title}` / `{category}` / `{site}`，默认 `{title} | {site}`，解析见 `src/lib/seo-title.ts`）。其余 key 含 `activeTheme`、`publicFooter*`、访问统计、操作日志保留天数、评论审核规则 `commentModerationRules` 等。
 
 `redirectRules`（301 跳转规则）：JSON 数组，每项 `{ "from": "/old", "to": "/new", "enabled": true, "note": "可选" }`，`from` 为精确匹配的站内旧路径（不能位于 `/admin`、`/api`、`/_next`、`/uploads` 下），`to` 为站内路径或完整 http(s) 地址。由 `src/proxy.ts` 对前台 GET / HEAD 请求匹配并返回 301，原始 query 透传；结构校验见 `src/lib/redirect-rules.ts`，最多 500 条。
 

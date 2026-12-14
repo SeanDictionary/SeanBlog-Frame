@@ -5,6 +5,7 @@ import { requireSameOriginRequest } from '@/lib/api/request-guard'
 import { requireAdmin } from '@/lib/auth.utils'
 import { adminLogActor, recordOperation } from '@/lib/services/operation-log-service'
 import { listSettings, upsertSettings } from '@/lib/services/setting-service'
+import { TITLE_TEMPLATE_SETTING_KEY } from '@/lib/seo-title'
 import { settingBulkUpdateSchema } from '@/lib/validations/cms'
 
 const settingScopeLabels = {
@@ -19,7 +20,7 @@ function revalidateSettings(keys: string[]) {
     revalidatePath('/admin/visitors')
   }
 
-  if (keys.some((key) => key.startsWith('publicFooter') || keys.includes('siteName') || keys.includes('siteDescription') || keys.includes('siteUrl'))) {
+  if (keys.some((key) => key.startsWith('publicFooter') || ['siteName', 'siteDescription', 'siteUrl', TITLE_TEMPLATE_SETTING_KEY].includes(key))) {
     revalidatePath('/(public)', 'layout')
     revalidatePath('/rss.xml')
   }

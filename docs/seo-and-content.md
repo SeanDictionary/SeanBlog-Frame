@@ -61,19 +61,27 @@ DRAFT → PUBLISHED → ARCHIVED
 
 **文章详情页**：
 
-- `title`：`metaTitle || title + " | " + siteName`
+- `title`：填写了 `metaTitle` 时原样输出；否则按站点设置 `titleTemplate`（后台「设置 → 站点信息」，默认 `{title} | {site}`）生成，占位符 `{title}` 为文章标题、`{category}` 为文章所属分类名（无分类时为空）、`{site}` 为站点名称。为空的占位符会连同相邻分隔符一起移除。实现见 `src/lib/seo-title.ts`
 - `description`：`metaDescription || excerpt || 正文前 160 字`
-- `openGraph`：`og:title`, `og:description`, `og:image`（封面图）, `og:type=article`
+- `openGraph`：`og:title`, `og:description`, `og:image`（封面图）, `og:type=article`；`og:title` 始终为文章裸标题，不走模板
 - `alternates.canonical`：文章的绝对 URL
 
 **分类页/标签页**：
 
-- `title`：分类/标签名称 + " | " + siteName
+- `title`：同一模板，`{title}` 与 `{category}` 均为分类/标签名称（默认输出 `名称 | 站点名称`）；第 2 页起追加 `| 第 N 页`
 - `description`：分类描述（或标签文章数摘要）
+
+**分类总页 / 标签总页**：
+
+- `title`：`{title}` 为「分类」/「标签」（默认输出 `分类 | 站点名称`）；第 2 页起追加 `| 第 N 页`
+
+**搜索页**：
+
+- `title`：`{title}` 为「搜索：关键词」；第 2 页起追加 `| 第 N 页`
 
 **首页**：
 
-- `title`：`siteName + " | " + siteTagline`
+- `title`：`siteName`（不走模板）
 - `description`：站点描述
 
 ### 3.2 全局 metadata fallback

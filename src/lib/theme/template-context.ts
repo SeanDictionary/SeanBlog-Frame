@@ -15,6 +15,7 @@ import { listArticleCommentThread } from '@/lib/services/comment-service'
 import { getSiteSettingsMapSafe } from '@/lib/services/setting-service'
 import { getMergedSettings } from '@/lib/services/theme-settings-service'
 import { getPublicTagBySlug, listPublicTags } from '@/lib/services/tag-service'
+import { TITLE_TEMPLATE_SETTING_KEY, renderPageTitle, withPageNumber, type TitleVars } from '@/lib/seo-title'
 
 export type SiteCtx = {
   title: string
@@ -143,6 +144,12 @@ function stripHtml(s: string) {
   return s.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim()
 }
 
+/** 按后台 titleTemplate 模板生成页面 <title>；列表页第 2 页起追加页码。 */
+function pageTitle(base: { site: SiteCtx; settings: Record<string, unknown> }, vars: TitleVars, page = 1) {
+  const title = renderPageTitle(base.settings[TITLE_TEMPLATE_SETTING_KEY], { ...vars, site: base.site.title })
+  return withPageNumber(title, page)
+}
+
 function buildPagination(basePath: string, page: number, pageCount: number, total: number, params: Record<string, string | undefined> = {}): PaginationCtx {
   const pages: PaginationCtx['pages'] = []
   for (let p = 1; p <= pageCount; p++) {
@@ -258,7 +265,8 @@ export async function buildPostCtx(slug: string) {
     commentsMode,
     commentForm: normalizeCommentFormSettings(siteSettings[COMMENT_FORM_SETTINGS_KEY]),
     seo: {
-      title: a.metaTitle || a.title,
+      // 文章填了 SEO 标题（metaTitle）时原样输出，不走模板
+      title: a.metaTitle || pageTitle(base, { title: a.title, category: a.category?.name }),
       description: a.metaDescription || stripHtml(a.excerpt || contentHtml).slice(0, 160),
       canonical: `${base.site.url}/articles/${a.slug}`,
       og: {
@@ -283,7 +291,7 @@ export async function buildTaxonomyCtx(type: 'category' | 'tag', slug: string, s
     taxonomy: { name: info.name, slug: info.slug, description: info.description ?? null, type },
     posts: result.items.map(normalizePost),
     pagination: buildPagination(basePath, page, result.meta.pageCount, result.meta.total),
-    seo: { title: info.name, description: info.description ?? '', canonical: `${base.site.url}${basePath}` } as SeoCtx,
+    seo: { title: pageTitle(base, { title: info.name, category: info.name }, page), description: info.description ?? '', canonical: `${base.site.url}${basePath}` } as SeoCtx,
   }
 }
 
@@ -296,7 +304,7 @@ export async function buildCategoriesIndexCtx(searchParams: { page?: string }) {
     page: 'categories',
     categories: result.items,
     pagination: buildPagination('/categories', page, result.meta.pageCount, result.meta.total),
-    seo: { title: '分类', canonical: `${base.site.url}/categories` } as SeoCtx,
+    seo: { title: pageTitle(base, { title: '分类' }, page), canonical: `${base.site.url}/categories` } as SeoCtx,
   }
 }
 
@@ -309,7 +317,7 @@ export async function buildTagsIndexCtx(searchParams: { page?: string }) {
     page: 'tags',
     tags: result.items,
     pagination: buildPagination('/tags', page, result.meta.pageCount, result.meta.total),
-    seo: { title: '标签', canonical: `${base.site.url}/tags` } as SeoCtx,
+    seo: { title: pageTitle(base, { title: '标签' }, page), canonical: `${base.site.url}/tags` } as SeoCtx,
   }
 }
 
@@ -323,7 +331,7 @@ export async function buildSearchCtx(query: string, searchParams: { page?: strin
     query,
     posts: result.items.map(normalizePost),
     pagination: buildPagination('/search', page, result.meta.pageCount, result.meta.total, { q: query }),
-    seo: { title: `搜索：${query}`, canonical: `${base.site.url}/search?q=${encodeURIComponent(query)}` } as SeoCtx,
+    seo: { title: pageTitle(base, { title: `搜索：${query}` }, page), canonical: `${base.site.url}/search?q=${encodeURIComponent(query)}` } as SeoCtx,
   }
 }
 
