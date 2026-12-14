@@ -61,7 +61,15 @@ function buildSeoHead(seo: SeoCtx | undefined): string {
   if (seo.description) lines.push(`<meta name="description" content="${esc(seo.description)}">`)
   if (seo.robots) lines.push(`<meta name="robots" content="${esc(seo.robots)}">`)
   if (seo.canonical) lines.push(`<link rel="canonical" href="${esc(seo.canonical)}">`)
-  if (seo.og) for (const [k, v] of Object.entries(seo.og)) lines.push(`<meta property="${esc(k)}" content="${esc(v)}">`)
+  if (seo.og) for (const [k, v] of Object.entries(seo.og)) if (v) lines.push(`<meta property="${esc(k)}" content="${esc(v)}">`)
+  if (seo.og) {
+    const image = seo.og['og:image']
+    lines.push(`<meta name="twitter:card" content="${image ? 'summary_large_image' : 'summary'}">`)
+    for (const [twitterKey, ogKey] of [['twitter:title', 'og:title'], ['twitter:description', 'og:description'], ['twitter:image', 'og:image']]) {
+      const value = seo.og[ogKey]
+      if (value) lines.push(`<meta name="${twitterKey}" content="${esc(value)}">`)
+    }
+  }
   if (seo.jsonld) lines.push(`<script type="application/ld+json">${escapeJsonForScript(JSON.stringify(seo.jsonld))}</script>`)
   lines.push(`<link rel="alternate" type="application/rss+xml" title="${esc(seo.title)}" href="/rss.xml">`)
   lines.push(`<link rel="sitemap" type="application/xml" href="/sitemap.xml">`)

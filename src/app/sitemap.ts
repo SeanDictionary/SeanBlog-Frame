@@ -40,10 +40,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
 
   const baseUrl = normalizeBaseUrl(settings.siteUrl)
 
+  // 首页 lastmod 取最近一次文章更新时间；恒为当前时间会让搜索引擎不再信任整站 lastmod
+  const latestArticleUpdate = articles[0]?.updatedAt
+
   return [
     {
       url: baseUrl,
-      lastModified: new Date(),
+      lastModified: latestArticleUpdate ?? new Date(),
       changeFrequency: 'daily',
       priority: 1,
     },

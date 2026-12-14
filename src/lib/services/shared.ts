@@ -81,6 +81,7 @@ export const publicArticleDetailSelect = {
   metaKeywords: true,
   commentsMode: true,
   publishedAt: true,
+  updatedAt: true,
   viewCount: true,
   category: {
     select: categorySummarySelect,

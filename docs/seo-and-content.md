@@ -57,6 +57,12 @@ DRAFT → PUBLISHED → ARCHIVED
 
 文章发布 / 更新后平台自动推送给已启用的引擎（设置页「搜索引擎收录」）：IndexNow（Bing / Yandex / Naver 等，key 文件由 `/indexnow/<key>.txt` 提供）与百度普通收录 API；可在设置页手动补推首页与最近 20 篇文章。其余引擎依赖 sitemap。
 
+### 结构化数据与社交卡片
+
+- 文章页 JSON-LD `Article`：headline / description / image / datePublished / dateModified / inLanguage / mainEntityOfPage / author / publisher（含 logo）/ articleSection / keywords；首页输出 `WebSite`。
+- Open Graph：文章页含 `og:type=article`、`og:url`、`og:site_name`、`og:image`（有头图时）及 `article:*`；全站由 og 派生输出 `twitter:card`（有图 `summary_large_image`，否则 `summary`）与 `twitter:title / description / image`。
+- 正文图片自动 `loading="lazy"`，`target="_blank"` 链接自动补 `rel="noopener noreferrer"`（渲染时处理，存库 `contentHtml` 需重渲染生效）。
+
 ## 3. Metadata 策略
 
 ### 3.1 每页面 metadata 生成

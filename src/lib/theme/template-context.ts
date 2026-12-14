@@ -17,7 +17,12 @@ import { getMergedSettings } from '@/lib/services/theme-settings-service'
 import { getPublicTagBySlug, listPublicTags } from '@/lib/services/tag-service'
 import { TITLE_TEMPLATE_SETTING_KEY, renderPageTitle, withPageNumber, type TitleVars } from '@/lib/seo-title'
 
-export type SiteCtx = {
+export /** 把站内相对地址（/uploads/…）补成绝对地址，供 og:image / JSON-LD 使用。 */
+function absoluteUrl(value: string, siteUrl: string) {
+  return /^https?:\/\//i.test(value) ? value : `${siteUrl}${value.startsWith('/') ? '' : '/'}${value}`
+}
+
+type SiteCtx = {
   title: string
   description: string
   url: string
@@ -222,7 +227,15 @@ export async function buildHomeCtx(searchParams: { page?: string; sort?: string 
       title: base.site.title,
       description: base.site.description,
       canonical: `${base.site.url}/`,
-      og: { 'og:type': 'website', 'og:title': base.site.title, 'og:description': base.site.description },
+      og: { 'og:type': 'website', 'og:title': base.site.title, 'og:description': base.site.description, 'og:url': `${base.site.url}/`, 'og:site_name': base.site.title },
+      jsonld: {
+        '@context': 'https://schema.org',
+        '@type': 'WebSite',
+        name: base.site.title,
+        description: base.site.description || undefined,
+        url: `${base.site.url}/`,
+        inLanguage: 'zh-CN',
+      },
     } as SeoCtx,
   }
 }
@@ -240,6 +253,7 @@ export async function buildPostCtx(slug: string) {
   const readingMinutes = estimateReadingMinutesFromHtml(contentHtml)
   const wordCount = countContentWordsFromHtml(contentHtml)
   const commentsMode = fromPrismaArticleCommentsMode(a.commentsMode)
+  const image = a.coverImage ? absoluteUrl(a.coverImage, base.site.url) : undefined
 
   return {
     ...base,
@@ -273,8 +287,29 @@ export async function buildPostCtx(slug: string) {
         'og:type': 'article',
         'og:title': a.metaTitle || a.title,
         'og:description': a.metaDescription || stripHtml(a.excerpt || contentHtml).slice(0, 160),
+        'og:url': `${base.site.url}/articles/${a.slug}`,
+        'og:site_name': base.site.title,
+        ...(image ? { 'og:image': image } : {}),
+        'article:published_time': a.publishedAt?.toISOString() ?? '',
+        'article:modified_time': a.updatedAt?.toISOString() ?? '',
+        ...(a.category ? { 'article:section': a.category.name } : {}),
+        ...(a.tags?.[0] ? { 'article:tag': a.tags.map((t: any) => t.name).filter(Boolean).join(', ') } : {}),
       },
-      jsonld: { '@context': 'https://schema.org', '@type': 'Article', headline: a.title, datePublished: a.publishedAt?.toISOString() },
+      jsonld: {
+        '@context': 'https://schema.org',
+        '@type': 'Article',
+        headline: a.title,
+        description: a.metaDescription || stripHtml(a.excerpt || contentHtml).slice(0, 160),
+        image: image ? [image] : undefined,
+        datePublished: a.publishedAt?.toISOString(),
+        dateModified: a.updatedAt?.toISOString(),
+        inLanguage: 'zh-CN',
+        mainEntityOfPage: { '@type': 'WebPage', '@id': `${base.site.url}/articles/${a.slug}` },
+        author: { '@type': 'Person', name: base.site.title, url: `${base.site.url}/` },
+        publisher: { '@type': 'Organization', name: base.site.title, url: `${base.site.url}/`, ...(base.site.icon ? { logo: { '@type': 'ImageObject', url: absoluteUrl(base.site.icon, base.site.url) } } : {}) },
+        ...(a.category ? { articleSection: a.category.name } : {}),
+        ...(a.tags?.length ? { keywords: a.tags.map((t: any) => t.name).filter(Boolean).join(', ') } : {}),
+      },
     } as SeoCtx,
   }
 }

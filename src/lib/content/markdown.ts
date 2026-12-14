@@ -310,6 +310,19 @@ const processor = unified()
     },
   })
   .use(rehypeKatex)
+  .use(function rehypeContentAttributes() {
+    return (tree: any) => {
+      visit(tree, (node: any) => {
+        if (node.type !== 'element') return
+        if (node.tagName === 'img') {
+          node.properties = { loading: 'lazy', decoding: 'async', ...node.properties }
+        } else if (node.tagName === 'a' && node.properties?.target === '_blank') {
+          const rel = new Set([...(getClassNames(node.properties.rel), 'noopener', 'noreferrer')])
+          node.properties.rel = [...rel]
+        }
+      })
+    }
+  })
   .use(rehypeShiki, {
     // Dual themes: light colors render inline; dark colors ship as --shiki-dark
     // CSS variables, switched by [data-theme="dark"] in the theme stylesheet.
