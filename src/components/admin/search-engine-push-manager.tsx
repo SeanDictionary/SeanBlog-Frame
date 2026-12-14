@@ -11,6 +11,7 @@ import {
   generateIndexNowKey,
   INDEXNOW_ENABLED_KEY,
   INDEXNOW_KEY_SETTING,
+  type PushEngine,
   type PushResult,
   type SearchEnginePushSettings,
 } from '@/lib/search-engine-push'
@@ -64,22 +65,37 @@ export function SearchEnginePushManager({ initial, siteUrl }: Props) {
     })
   }
 
-  function pushNow() {
+  const engineLabel: Record<PushEngine, string> = { indexnow: 'IndexNow', baidu: '百度' }
+  const enabledEngines: PushEngine[] = (['indexnow', 'baidu'] as PushEngine[]).filter((engine) => (engine === 'indexnow' ? settings.indexNowEnabled : settings.baiduPushEnabled))
+
+  /** 推送首页 + 最近 20 篇文章；engines 缺省为全部已启用的引擎。结果逐引擎以全局 toast 反馈。 */
+  function pushNow(engines?: PushEngine[]) {
     startTransition(async () => {
       setResults(null)
       try {
-        const response = await fetch('/api/admin/seo/push', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ limit: 20 }) })
+        const response = await fetch('/api/admin/seo/push', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ limit: 20, ...(engines ? { engines } : {}) }),
+        })
         const data = (await response.json()) as PushResponse
         if (!response.ok) throw new Error(data.error?.message ?? '推送失败。')
-        setResults(data.results ?? [])
-        const failed = (data.results ?? []).filter((item) => !item.ok)
-        if (failed.length) toast.error(`推送完成，${failed.length} 项失败。`)
-        else toast.success(`已推送 ${data.urls ?? 0} 个 URL。`)
+        const items = data.results ?? []
+        setResults(items)
+        for (const item of items) {
+          const status = item.status !== null && !item.detail.includes('HTTP') ? `（HTTP ${item.status}）` : ''
+      const text = `${engineLabel[item.engine]}：已提交 ${item.submitted} 个 URL，${item.detail}${status}`
+          if (item.ok) toast.success(text)
+          else toast.error(text)
+        }
+        if (items.length === 0) toast.info('没有已启用的引擎，请先开启并保存设置。')
       } catch (error) {
         toast.error(error instanceof Error ? error.message : '推送失败。')
       }
     })
   }
+
+  const pushButton = 'rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium disabled:opacity-50 dark:border-neutral-700'
 
   const keyFileUrl = settings.indexNowKey ? `${siteUrl}/indexnow/${settings.indexNowKey}.txt` : ''
 
@@ -88,10 +104,12 @@ export function SearchEnginePushManager({ initial, siteUrl }: Props) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="font-semibold">搜索引擎收录</h2>
-          <p className="mt-1 text-sm text-neutral-500">文章发布或更新后自动推送给已启用的引擎；也可手动补推首页与最近 20 篇文章。</p>
+          <p className="mt-1 text-sm text-neutral-500">文章发布或更新后自动推送给已启用的引擎；也可手动把首页与最近 20 篇文章推送给全部或指定引擎。</p>
         </div>
-        <div className="flex items-center gap-2">
-          <button type="button" disabled={isPending} onClick={pushNow} className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium disabled:opacity-60 dark:border-neutral-700">立即推送</button>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" disabled={isPending || enabledEngines.length === 0} onClick={() => pushNow()} className={pushButton} title="推送给所有已启用的引擎">全部推送</button>
+          <button type="button" disabled={isPending || !settings.indexNowEnabled} onClick={() => pushNow(['indexnow'])} className={pushButton}>推送 IndexNow</button>
+          <button type="button" disabled={isPending || !settings.baiduPushEnabled} onClick={() => pushNow(['baidu'])} className={pushButton} title="百度每日配额约 10 条">推送百度</button>
           <button type="button" disabled={isPending} onClick={() => save({ ...settings, indexNowEnabled: settings.indexNowEnabled && !!settings.indexNowKey, baiduPushEnabled: settings.baiduPushEnabled && !!settings.baiduPushToken })} className="rounded-md bg-neutral-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-950">{isPending ? '保存中…' : '保存设置'}</button>
         </div>
       </div>
@@ -141,7 +159,7 @@ export function SearchEnginePushManager({ initial, siteUrl }: Props) {
               {results.map((item) => (
                 <li key={item.engine} className="flex flex-wrap gap-2">
                   <span className={item.ok ? 'text-green-700 dark:text-green-400' : 'text-red-600 dark:text-red-400'}>{item.ok ? '✓' : '✗'} {item.engine === 'indexnow' ? 'IndexNow' : '百度'}</span>
-                  <span className="text-neutral-500">{item.detail}{item.status !== null ? `（HTTP ${item.status}）` : ''}</span>
+                  <span className="text-neutral-500">{item.detail}{item.status !== null && !item.detail.includes('HTTP') ? `（HTTP ${item.status}）` : ''}</span>
                 </li>
               ))}
             </ul>
