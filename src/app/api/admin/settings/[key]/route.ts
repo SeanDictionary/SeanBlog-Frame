@@ -7,6 +7,7 @@ import { requireAdmin } from '@/lib/auth.utils'
 import { adminLogActor, recordOperation } from '@/lib/services/operation-log-service'
 import { getSetting, upsertSetting } from '@/lib/services/setting-service'
 import { COMMENT_FORM_SETTINGS_KEY, commentFormSettingsSchema } from '@/lib/comment-settings'
+import { BAIDU_PUSH_TOKEN_KEY, BAIDU_TOKEN_PATTERN, INDEXNOW_KEY_PATTERN, INDEXNOW_KEY_SETTING } from '@/lib/search-engine-push'
 import { REDIRECT_RULES_SETTING_KEY, redirectRulesSchema } from '@/lib/redirect-rules'
 import { themeExists } from '@/lib/theme'
 import { settingInputSchema } from '@/lib/validations/cms'
@@ -40,6 +41,14 @@ export async function PUT(request: Request, { params }: { params: Promise<{ key:
 
     if (key === COMMENT_FORM_SETTINGS_KEY) {
       input.value = commentFormSettingsSchema.parse(input.value)
+    }
+
+    if (key === INDEXNOW_KEY_SETTING && typeof input.value === 'string' && input.value && !INDEXNOW_KEY_PATTERN.test(input.value)) {
+      throw badRequest('IndexNow key must be 32 hexadecimal characters.', 'INVALID_INDEXNOW_KEY')
+    }
+
+    if (key === BAIDU_PUSH_TOKEN_KEY && typeof input.value === 'string' && input.value && !BAIDU_TOKEN_PATTERN.test(input.value)) {
+      throw badRequest('Baidu push token format is invalid.', 'INVALID_BAIDU_TOKEN')
     }
 
     const setting = await recordOperation({

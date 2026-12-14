@@ -288,6 +288,8 @@ model SiteSetting {
 
 站点信息相关 key：`siteName`、`siteDescription`、`siteUrl`、`siteIcon`（站点图标图片地址；为站内 `/uploads/` 图片时保存后自动用 sharp 派生 48 / 96 / 192 三档图标到 `storage/favicons/`，由 `/favicons/[name]` 路由提供，见 `src/lib/favicon.ts`；注入到前台主题 `<head>` 与后台 root layout 的 `<link rel="icon">`，为空时回退 `public/` 默认图标）、`faviconVersion`（派生图标的版本号，由框架自动写入，源文件大小 + 修改时间）、`titleTemplate`（前台内页 `<title>` 模板，占位符 `{title}` / `{category}` / `{site}`，默认 `{title} | {site}`，解析见 `src/lib/seo-title.ts`）。其余 key 含 `activeTheme`、`publicFooter*`、访问统计、操作日志保留天数、评论审核规则 `commentModerationRules` 等。
 
+`indexNowEnabled` / `indexNowKey`（32 位十六进制，平台在 `/indexnow/<key>.txt` 输出）、`baiduPushEnabled` / `baiduPushToken`：搜索引擎收录推送开关与凭据，文章发布时自动推送。
+
 `redirectRules`（301 跳转规则）：JSON 数组，每项 `{ "from": "/old", "to": "/new", "enabled": true, "note": "可选" }`。`from` 为站内旧路径（不能位于 `/admin`、`/api`、`/_next`、`/uploads` 下），匹配时忽略末尾斜杠与百分号编码，支持单独占一段的 `*` 通配；`to` 为站内路径或完整 http(s) 地址，通配规则里用 `$n` 引用捕获的段。由 `src/proxy.ts` 对前台 GET / HEAD 请求匹配并返回 301，原始 query 透传；结构校验见 `src/lib/redirect-rules.ts`，最多 500 条。
 
 ### 4.4b ThemeCustomization（主题自定义设置）

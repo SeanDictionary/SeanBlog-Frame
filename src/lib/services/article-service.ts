@@ -18,6 +18,9 @@ import {
 } from '@/lib/content/article-content'
 import { fromPrismaArticleCommentsMode, isArticleCommentsMode, toPrismaArticleCommentsMode } from '@/lib/comment-settings'
 import { createExcerpt, markdownToHtml } from '@/lib/content/markdown'
+import { articleUrls } from '@/lib/search-engine-push'
+import { notifySearchEngines } from '@/lib/services/search-engine-push-service'
+import { getSiteUrl } from '@/lib/services/setting-service'
 import { resolveSlug } from '@/lib/content/slug'
 import { createZip, readZip } from '@/lib/content/zip'
 import { UPLOADS_DIR, resolveUploadPathFromUrl, writeUniqueFile } from '@/lib/media/storage'
@@ -1379,7 +1382,9 @@ export async function createArticle(input: ArticleInput) {
     // 失效侧边栏缓存
     revalidateTag('sidebar', 'default')
 
-    return getAdminArticleById(article.id)
+    const result = await getAdminArticleById(article.id)
+    notifySearchEnginesForArticle(result, 'create')
+    return result
   } catch (error) {
     if (articleId) {
       await prisma.article.delete({ where: { id: articleId } }).catch(() => undefined)
@@ -1450,7 +1455,9 @@ export async function updateArticle(id: string, input: ArticleUpdateInput) {
     // 失效侧边栏缓存
     revalidateTag('sidebar', 'default')
 
-    return getAdminArticleById(id)
+    const result = await getAdminArticleById(id)
+    notifySearchEnginesForArticle(result, 'update')
+    return result
   } catch (error) {
     if (revision) {
       await deleteRevisionContent(revision)
@@ -1580,4 +1587,17 @@ export async function searchArticles(input: { q: string; page: number; pageSize:
     items: serializedItems,
     meta: pageMeta(total, input.page, input.pageSize),
   }
+}
+
+/** 已发布文章在创建 / 更新后向搜索引擎推送（IndexNow / 百度），失败不影响保存。 */
+function notifySearchEnginesForArticle(article: { status?: string; slug?: string } | null | undefined, reason: string) {
+  if (!article || article.status !== ArticleStatus.PUBLISHED || !article.slug) return
+  const slug: string = article.slug
+  void (async () => {
+    try {
+      notifySearchEngines({ urls: articleUrls([slug], await getSiteUrl()), reason })
+    } catch {
+      // 推送为尽力而为，任何异常都不影响文章保存
+    }
+  })()
 }

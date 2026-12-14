@@ -53,6 +53,10 @@ DRAFT → PUBLISHED → ARCHIVED
 - 格式建议：`/articles/hello-world` — 语义化路径，不含日期，不给未来迁移造成负担
 - 301 重定向不单独建表：在后台「设置 → URL 跳转」配置旧路径 → 新地址（站点设置 `redirectRules`），由 `src/proxy.ts` 在请求进入路由前匹配并返回 301（详见 `admin-and-auth.md` 6.3）
 
+### 主动推送
+
+文章发布 / 更新后平台自动推送给已启用的引擎（设置页「搜索引擎收录」）：IndexNow（Bing / Yandex / Naver 等，key 文件由 `/indexnow/<key>.txt` 提供）与百度普通收录 API；可在设置页手动补推首页与最近 20 篇文章。其余引擎依赖 sitemap。
+
 ## 3. Metadata 策略
 
 ### 3.1 每页面 metadata 生成
