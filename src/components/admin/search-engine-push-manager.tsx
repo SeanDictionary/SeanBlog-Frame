@@ -108,17 +108,18 @@ export function SearchEnginePushManager({ initial, siteUrl }: Props) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" disabled={isPending || enabledEngines.length === 0} onClick={() => pushNow()} className={pushButton} title="推送给所有已启用的引擎">全部推送</button>
-          <button type="button" disabled={isPending || !settings.indexNowEnabled} onClick={() => pushNow(['indexnow'])} className={pushButton}>推送 IndexNow</button>
-          <button type="button" disabled={isPending || !settings.baiduPushEnabled} onClick={() => pushNow(['baidu'])} className={pushButton} title="百度每日配额约 10 条">推送百度</button>
           <button type="button" disabled={isPending} onClick={() => save({ ...settings, indexNowEnabled: settings.indexNowEnabled && !!settings.indexNowKey, baiduPushEnabled: settings.baiduPushEnabled && !!settings.baiduPushToken })} className="rounded-md bg-neutral-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-950">{isPending ? '保存中…' : '保存设置'}</button>
         </div>
       </div>
 
       <div className="mt-6 grid gap-6">
         <div className="grid gap-3 rounded-md border border-neutral-200 p-4 dark:border-neutral-800">
-          <div className="flex flex-wrap items-center gap-3">
-            <Switch name="indexNowEnabled" checked={settings.indexNowEnabled} onChange={(value) => setSettings((previous) => ({ ...previous, indexNowEnabled: value }))} label="启用 IndexNow" />
-            <span className="text-sm font-medium">IndexNow（Bing / Yandex / Naver 等）</span>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <Switch name="indexNowEnabled" checked={settings.indexNowEnabled} onChange={(value) => setSettings((previous) => ({ ...previous, indexNowEnabled: value }))} label="启用 IndexNow" />
+              <span className="text-sm font-medium">IndexNow（Bing / Yandex / Naver 等）</span>
+            </div>
+            <button type="button" disabled={isPending || !settings.indexNowEnabled} onClick={() => pushNow(['indexnow'])} className={pushButton}>推送 IndexNow</button>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <input
@@ -136,9 +137,12 @@ export function SearchEnginePushManager({ initial, siteUrl }: Props) {
         </div>
 
         <div className="grid gap-3 rounded-md border border-neutral-200 p-4 dark:border-neutral-800">
-          <div className="flex flex-wrap items-center gap-3">
-            <Switch name="baiduPushEnabled" checked={settings.baiduPushEnabled} onChange={(value) => setSettings((previous) => ({ ...previous, baiduPushEnabled: value }))} label="启用百度推送" />
-            <span className="text-sm font-medium">百度普通收录 API</span>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <Switch name="baiduPushEnabled" checked={settings.baiduPushEnabled} onChange={(value) => setSettings((previous) => ({ ...previous, baiduPushEnabled: value }))} label="启用百度推送" />
+              <span className="text-sm font-medium">百度普通收录 API</span>
+            </div>
+            <button type="button" disabled={isPending || !settings.baiduPushEnabled} onClick={() => pushNow(['baidu'])} className={pushButton} title="百度每日配额约 10 条">推送百度</button>
           </div>
           <input
             value={settings.baiduPushToken}
