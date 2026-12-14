@@ -16,16 +16,27 @@ async function postWithTimeout(url: string, init: RequestInit) {
 
 export async function pushIndexNow(urls: string[], config: { key: string; siteUrl: string }): Promise<PushResult> {
   const host = new URL(config.siteUrl).host
-  const keyLocation = `${config.siteUrl}/indexnow/${config.key}.txt`
+  // key 文件按 IndexNow 默认位置托管在站点根目录 /<key>.txt，无需传 keyLocation
+  // （实测部分搜索引擎对非根目录 keyLocation 校验返回 422）。
   try {
     const response = await postWithTimeout(INDEXNOW_ENDPOINT, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json; charset=utf-8' },
-      body: JSON.stringify({ host, key: config.key, keyLocation, urlList: urls }),
+      body: JSON.stringify({ host, key: config.key, urlList: urls }),
     })
     // 200 / 202 均为已接收；202 表示 key 尚待验证
     const ok = response.status === 200 || response.status === 202
-    return { engine: 'indexnow', ok, status: response.status, submitted: urls.length, detail: ok ? (response.status === 202 ? '已接收，key 待验证' : '已接收') : `HTTP ${response.status}` }
+    // 失败时把接口返回的 errorCode / message 原文记入日志，便于排查
+    let reason = ''
+    if (!ok) {
+      try {
+        const data = (await response.json()) as { errorCode?: string; message?: string }
+        reason = [data.errorCode, data.message].filter(Boolean).join('：')
+      } catch {
+        reason = (await response.text().catch(() => '')).slice(0, 200)
+      }
+    }
+    return { engine: 'indexnow', ok, status: response.status, submitted: urls.length, detail: ok ? (response.status === 202 ? '已接收，key 待验证' : '已接收') : `HTTP ${response.status}${reason ? ` ${reason}` : ''}` }
   } catch (error) {
     return { engine: 'indexnow', ok: false, status: null, submitted: urls.length, detail: error instanceof Error ? error.message : '请求失败' }
   }

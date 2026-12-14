@@ -55,7 +55,7 @@ DRAFT → PUBLISHED → ARCHIVED
 
 ### 主动推送
 
-文章发布 / 更新后平台自动推送给已启用的引擎（设置页「搜索引擎收录」）：IndexNow（Bing / Yandex / Naver 等，key 文件由 `/indexnow/<key>.txt` 提供）与百度普通收录 API；可在设置页手动补推首页与最近 20 篇文章。其余引擎依赖 sitemap。
+文章发布 / 更新后平台自动推送给已启用的引擎（设置页「搜索引擎收录」）：IndexNow（Bing / Yandex / Naver 等，key 文件由站点根目录 `/<key>.txt` 提供）与百度普通收录 API；可在设置页手动补推首页与最近 20 篇文章。其余引擎依赖 sitemap。
 
 ### 结构化数据与社交卡片
 

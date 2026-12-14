@@ -103,7 +103,7 @@ export function SearchEnginePushManager({ initial, siteUrl }: Props) {
   const enginePushButton = 'rounded-md border border-neutral-300 px-3 py-1 text-xs font-medium disabled:opacity-50 dark:border-neutral-700'
   const scopeNote = 'text-right text-xs leading-5 text-neutral-500'
 
-  const keyFileUrl = settings.indexNowKey ? `${siteUrl}/indexnow/${settings.indexNowKey}.txt` : ''
+  const keyFileUrl = settings.indexNowKey ? `${siteUrl}/${settings.indexNowKey}.txt` : ''
 
   return (
     <Card padding="lg">

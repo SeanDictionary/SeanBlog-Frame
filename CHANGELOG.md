@@ -14,6 +14,7 @@
 
 ### Fixed
 
+- IndexNow 推送返回 422：改为把 key 文件同时提供在站点根目录 `/<key>.txt`，请求不再携带 `keyLocation`（按协议默认位置校验；实测非根目录 `keyLocation` 会被部分搜索引擎判为站点不匹配）。推送失败时操作日志补充接口返回的 `errorCode` / `message` 原文。
 - 设置页「站点信息」卡片点保存报 `Request validation failed.`：表单新增了页面标题模板 `titleTemplate` 字段，但批量更新接口的 site-info 允许键集合未包含它，导致整张卡片（站点名称、描述、URL、图标）都无法保存。
 
 ## [0.7.6] - 2026-12-14
@@ -21,7 +22,7 @@
 ### Added
 
 - SEO 补全：文章页 Open Graph 增加 `og:url` / `og:site_name` / `og:image`（有头图时）/ `article:published_time` / `article:modified_time` / `article:section` / `article:tag`；所有页面自动输出 `twitter:card` 与 `twitter:title / description / image`；JSON-LD `Article` 补充 description、image、dateModified、inLanguage、mainEntityOfPage、author、publisher、articleSection、keywords，首页新增 `WebSite` 结构化数据；文章详情查询补充 `updatedAt`。sitemap 首页 `lastmod` 改为最近文章更新时间（原先恒为当前时间）。正文图片加 `loading="lazy" decoding="async"`，`target="_blank"` 外链补 `rel="noopener noreferrer"`（需重新渲染 `contentHtml` 后生效）。
-- 设置页新增「搜索引擎收录」卡片，对接 IndexNow（Bing / Yandex / Naver / Seznam / Yep 共享）与百度普通收录 API：各自一个开关 + key / token（IndexNow 可一键生成 32 位 key，平台通过 `/indexnow/<key>.txt` 提供 key 文件）。文章**发布或更新**后自动把文章 URL 推送给已启用的引擎（后台异步、失败只记日志不影响保存）；卡片上「全部推送」及各引擎区块内的「推送」可手动推送给全部或指定引擎：IndexNow 推送首页 + 全部已发布文章，百度推送首页 + 最近 N 篇（N 在按钮左侧输入框设置，默认 10）；百度渠道可在「普通收录 / 快速抓取」间 Tab 切换（二选一，共用 token，快速抓取走 `type=daily` 接口、需权益）；结果通过全局消息弹窗逐引擎反馈并保留在卡片内；附 sitemap 地址与 Bing / 百度 / Google / 360 / 头条站长平台入口。每次推送写入操作日志（模块 `seo`）。
+- 设置页新增「搜索引擎收录」卡片，对接 IndexNow（Bing / Yandex / Naver / Seznam / Yep 共享）与百度普通收录 API：各自一个开关 + key / token（IndexNow 可一键生成 32 位 key，平台通过站点根目录 `/<key>.txt`（及 `/indexnow/<key>.txt`）提供 key 文件）。文章**发布或更新**后自动把文章 URL 推送给已启用的引擎（后台异步、失败只记日志不影响保存）；卡片上「全部推送」及各引擎区块内的「推送」可手动推送给全部或指定引擎：IndexNow 推送首页 + 全部已发布文章，百度推送首页 + 最近 N 篇（N 在按钮左侧输入框设置，默认 10）；百度渠道可在「普通收录 / 快速抓取」间 Tab 切换（二选一，共用 token，快速抓取走 `type=daily` 接口、需权益）；结果通过全局消息弹窗逐引擎反馈并保留在卡片内；附 sitemap 地址与 Bing / 百度 / Google / 360 / 头条站长平台入口。每次推送写入操作日志（模块 `seo`）。
 - 新增「页面标题模板」设置（站点设置 `titleTemplate`，后台「设置 → 站点信息」卡片）：控制前台文章页、分类页、标签页、分类/标签总页、搜索页的 `<title>` 格式，占位符 `{title}`（页面标题）、`{category}`（文章分类名 / 分类或标签名）、`{site}`（站点名称），默认 `{title} | {site}`；值为空的占位符会连同相邻分隔符一起移除（如 `{title} | {category} | {site}` 在文章无分类时输出 `标题 | 站名`）。文章填写了 SEO 标题（`metaTitle`）时仍原样输出，不走模板。
 - 列表页（分类页、标签页、分类/标签总页、搜索页）第 2 页起 `<title>` 追加 `| 第 N 页`，避免各页标题重复。
 - URL 跳转规则支持通配符：`from` 中单独占一段路径的 `*` 匹配任意非空段，`to` 中用 `$1`、`$2`… 引用，例如 `/tag/*` → `/tags/$1` 一条规则覆盖所有旧标签页；精确匹配优先于通配符规则。校验新增 `$n` 超出 `*` 数量、通配规则原地跳转两种错误。匹配算法已经纯函数用例自检，后台保存与 proxy 跳转链路未在本地运行环境验证。
