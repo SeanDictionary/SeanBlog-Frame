@@ -145,7 +145,7 @@ function stripHtml(s: string) {
 }
 
 /** 按后台 titleTemplate 模板生成页面 <title>；列表页第 2 页起追加页码。 */
-function pageTitle(base: { site: SiteCtx; settings: Record<string, unknown> }, vars: TitleVars, page = 1) {
+function pageTitle(base: { site: SiteCtx; settings: Record<string, unknown> }, vars: Omit<TitleVars, 'site'>, page = 1) {
   const title = renderPageTitle(base.settings[TITLE_TEMPLATE_SETTING_KEY], { ...vars, site: base.site.title })
   return withPageNumber(title, page)
 }
