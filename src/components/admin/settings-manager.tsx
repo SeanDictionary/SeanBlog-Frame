@@ -51,6 +51,7 @@ const MAX_OPERATION_LOG_RETENTION_DAYS = 3650
 
 const REDIRECT_RULES_PLACEHOLDER = `[
   { "from": "/2023/01/hello-world", "to": "/articles/hello-world", "note": "WordPress 旧链接" },
+  { "from": "/tag/*", "to": "/tags/$1", "note": "通配符：* 匹配一段路径，$1 引用" },
   { "from": "/old-about", "to": "https://example.com/about", "enabled": false }
 ]`
 
@@ -395,7 +396,7 @@ export function SettingsManager({ initialSettings }: SettingsManagerProps) {
               />
             </label>
             <div className="text-xs leading-5 text-neutral-500">
-              <p>每条规则：<code className="font-mono">from</code> 旧路径（以 / 开头，不含域名和 ?，精确匹配，忽略末尾斜杠）；<code className="font-mono">to</code> 新地址（站内路径或完整 http(s) 地址，原始 query 会自动透传）；<code className="font-mono">enabled</code> 可选，默认 true；<code className="font-mono">note</code> 可选备注。</p>
+              <p>每条规则：<code className="font-mono">from</code> 旧路径（以 / 开头，不含域名和 ?；忽略末尾斜杠和百分号编码，中文可直接填写；可用单独占一段的 <code className="font-mono">*</code> 通配）；<code className="font-mono">to</code> 新地址（站内路径或完整 http(s) 地址，通配规则里用 <code className="font-mono">$1</code>、<code className="font-mono">$2</code> 引用捕获的段，原始 query 会自动透传）；<code className="font-mono">enabled</code> 可选，默认 true；<code className="font-mono">note</code> 可选备注。精确匹配优先于通配符规则。</p>
               <p className="mt-1">同一旧路径只能出现一次；<code className="font-mono">/admin</code>、<code className="font-mono">/api</code>、<code className="font-mono">/uploads</code> 下的路径不能作为旧路径。保存后最多约 30 秒生效。</p>
             </div>
             {redirectRulesError && <p role="alert" className="text-sm text-red-600 dark:text-red-400">{redirectRulesError}</p>}

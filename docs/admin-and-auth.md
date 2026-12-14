@@ -177,14 +177,15 @@ export async function isAdminAuthenticated() {
 
 ### 6.3 前台 301 跳转
 
-proxy 的 matcher 同时覆盖除 `admin` / `api` / `uploads` / `_next` 外的所有路径。对 GET / HEAD 请求，proxy 读取站点设置 `redirectRules`（JSON 数组，后台「设置 → URL 跳转」维护），按路径精确匹配旧地址并返回 301：
+proxy 的 matcher 同时覆盖除 `admin` / `api` / `uploads` / `_next` 外的所有路径。对 GET / HEAD 请求，proxy 读取站点设置 `redirectRules`（JSON 数组，后台「设置 → URL 跳转」维护），匹配旧地址并返回 301：
 
-- 匹配忽略末尾斜杠，不区分 query；原始 query 原样透传到新地址（新地址自带 query 时合并）
+- 匹配前对路径做百分号解码并忽略末尾斜杠（浏览器发来的 `/%E6%98%A5...` 与规则里的 `/春秋杯...` 视为同一路径），不区分 query；原始 query 原样透传到新地址（新地址自带 query 时合并）
+- 精确匹配优先；没有命中时按数组顺序尝试通配符规则：`from` 中单独占一段路径的 `*` 匹配任意非空段，`to` 中用 `$1`、`$2`… 按顺序引用，例如 `{ "from": "/tag/*", "to": "/tags/$1" }` 把所有旧标签页跳到新标签页
 - 新地址可以是站内路径或完整 `http(s)://` 地址；`enabled: false` 的规则保留但不生效
 - 规则在 proxy 进程内做 30 秒 TTL 缓存，后台保存后最多约 30 秒生效
 - POST 等带请求体的方法不跳转，直接交给路由层
 
-规则结构、校验（旧路径重复、新旧相同、两两互跳死循环、保留前缀）与匹配逻辑见 `src/lib/redirect-rules.ts`；加载与缓存见 `src/lib/services/redirect-service.ts`。
+规则结构、校验（旧路径重复、新旧相同、通配规则原地跳转、两两互跳死循环、`$n` 超出 `*` 数量、保留前缀）与匹配逻辑见 `src/lib/redirect-rules.ts`；加载与缓存见 `src/lib/services/redirect-service.ts`。
 
 ## 7. 评论审核流
 
