@@ -278,7 +278,7 @@ export function SettingsManager({ initialSettings }: SettingsManagerProps) {
                     {key === 'siteName' && '用于前台显示、SEO 标题和 RSS feed'}
                     {key === 'siteDescription' && '用于 SEO meta description 和 RSS feed'}
                     {key === 'siteUrl' && '用于 Sitemap、RSS 和文章绝对链接，生产环境务必正确配置'}
-                    {key === 'siteIcon' && '站点图标 URL（favicon），用于前台与后台浏览器标签图标'}
+                    {key === 'siteIcon' && '站点图标（favicon）图片地址。填站内 /uploads/ 图片时会自动生成 48 / 96 / 192 三档正方形图标（等比缩放、透明补边、不裁剪），供浏览器标签、Apple 触摸图标与搜索引擎使用；填外链则原样使用。留空使用框架默认图标。'}
                     {key === TITLE_TEMPLATE_SETTING_KEY && `前台页面 <title> 模板，占位符 {title}（页面标题）、{category}（文章分类名）、{site}（站点名称）；为空的占位符会连同相邻分隔符一起移除。文章填写了 SEO 标题时不走此模板。留空恢复默认 ${DEFAULT_TITLE_TEMPLATE}`}
                   </p>
                 </div>

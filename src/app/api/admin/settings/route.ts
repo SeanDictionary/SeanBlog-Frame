@@ -4,7 +4,8 @@ import { handleApiError, json, parseJson } from '@/lib/api/response'
 import { requireSameOriginRequest } from '@/lib/api/request-guard'
 import { requireAdmin } from '@/lib/auth.utils'
 import { adminLogActor, recordOperation } from '@/lib/services/operation-log-service'
-import { listSettings, upsertSettings } from '@/lib/services/setting-service'
+import { listSettings, upsertSetting, upsertSettings } from '@/lib/services/setting-service'
+import { FAVICON_VERSION_SETTING_KEY, SITE_ICON_SETTING_KEY, generateFaviconVariants } from '@/lib/favicon'
 import { TITLE_TEMPLATE_SETTING_KEY } from '@/lib/seo-title'
 import { settingBulkUpdateSchema } from '@/lib/validations/cms'
 
@@ -59,6 +60,17 @@ export async function PUT(request: Request) {
     }, () => upsertSettings(input.updates))
 
     revalidateSettings(keys)
+    // siteIcon 变化时重新派生 favicon；失败或非站内图片时清空版本，前台回退为直接输出原图
+    if (keys.includes(SITE_ICON_SETTING_KEY)) {
+      const iconValue = input.updates.find((update) => update.key === SITE_ICON_SETTING_KEY)?.value
+      let version = ''
+      try {
+        version = (await generateFaviconVariants(iconValue))?.version ?? ''
+      } catch (error) {
+        console.error('[favicon] generate variants failed:', error)
+      }
+      await upsertSetting(FAVICON_VERSION_SETTING_KEY, version)
+    }
 
     return json({ settings })
   } catch (error) {

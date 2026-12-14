@@ -86,7 +86,8 @@ export default async function RootLayout({ children }: RootLayoutProps) {
           referrerPolicy="no-referrer"
         />
         {mode === 'auto' && <script dangerouslySetInnerHTML={{ __html: colorBootstrap }} />}
-        {siteIcon && <link rel="icon" href={siteIcon} />}
+        {/* 后台标签图标：siteIcon 为空时回退到 public/ 默认图标 */}
+        <link rel="icon" href={siteIcon ?? '/favicon.ico'} />
       </head>
       <body className={`${inter.variable} font-sans antialiased`}>
         {children}

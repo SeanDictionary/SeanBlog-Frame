@@ -508,7 +508,7 @@ Callout 样式有三层兜底链：后台 `calloutCustomCss`（此处编辑）�
 | 站点名称 `siteName` | 前台标题、SEO、RSS | SeanBlog |
 | 站点描述 `siteDescription` | SEO meta、RSS | — |
 | 站点 URL `siteUrl` | sitemap、RSS、绝对链接，**生产务必配置** | `http://localhost:3000` |
-| 站点图标 `siteIcon` | favicon URL | — |
+| 站点图标 `siteIcon` | favicon 图片地址；填站内 `/uploads/` 图片时自动生成 48 / 96 / 192 三档图标（等比缩放、透明补边），填外链则原样使用 | — |
 | 页面标题模板 `titleTemplate` | 前台内页 `<title>` 格式，占位符 `{title}` / `{category}` / `{site}`，空占位符连同分隔符移除 | `{title} \| {site}` |
 
 ### 12.2 访问统计与隐私

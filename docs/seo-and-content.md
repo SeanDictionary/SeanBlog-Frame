@@ -116,6 +116,16 @@ robots: {
 
 后台 `/admin/*` 路径在 middleware 或根 layout 中添加 `X-Robots-Tag: noindex, nofollow` 头。
 
+### 3.4 站点图标（favicon）
+
+由 `src/lib/favicon.ts` 统一处理，前台经 `{{{seo_head}}}` 注入 `<head>`：
+
+- 后台「站点信息 → 站点图标」`siteIcon` 填**站内** `/uploads/...` 图片时，保存接口（`src/app/api/admin/settings/route.ts`）自动用 sharp 生成三档图标写入 `storage/favicons/`（固定文件名，覆盖写入）：`favicon.ico`（48×48，PNG 内嵌 ICO）、`favicon-96x96.png`、`favicon-192x192.png`。缩放为等比 `contain` + 透明补边，不裁剪
+- 源文件大小 + 修改时间记为版本，存于站点设置 `faviconVersion`，派生图标 URL 带上 `?v=版本`，换图后缓存自动刷新；派生失败或非站内图片时版本清空，前台回退为直接输出原图
+- 派生文件由 `src/app/favicons/[name]/route.ts` 提供（白名单文件名、一年期 immutable 缓存）；根路径 `/favicon.ico` 始终由 `public/` 默认图标提供，供不解析 `<link>` 的爬虫兜底
+- `siteIcon` 为空时输出 `public/` 默认三件套（`/favicon.ico`、`/favicon-96x96.png`、`/favicon-192x192.png`）
+- 尺寸遵循 Google 要求：正方形、边长为 48 的倍数；主题模板不应再单独输出 `<link rel="icon">`，避免重复
+
 ## 4. Sitemap
 
 通过 Next.js App Router 的 `sitemap.ts` 文件约定动态生成：
