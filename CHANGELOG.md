@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [0.7.6] - 2026-12-14
+
 ### Added
 
 - SEO 补全：文章页 Open Graph 增加 `og:url` / `og:site_name` / `og:image`（有头图时）/ `article:published_time` / `article:modified_time` / `article:section` / `article:tag`；所有页面自动输出 `twitter:card` 与 `twitter:title / description / image`；JSON-LD `Article` 补充 description、image、dateModified、inLanguage、mainEntityOfPage、author、publisher、articleSection、keywords，首页新增 `WebSite` 结构化数据；文章详情查询补充 `updatedAt`。sitemap 首页 `lastmod` 改为最近文章更新时间（原先恒为当前时间）。正文图片加 `loading="lazy" decoding="async"`，`target="_blank"` 外链补 `rel="noopener noreferrer"`（需重新渲染 `contentHtml` 后生效）。
