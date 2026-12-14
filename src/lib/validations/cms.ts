@@ -1,6 +1,8 @@
 import { ArticleStatus, CommentStatus, OperationLogResult } from '@prisma/client'
 import { z } from 'zod'
 
+import { TITLE_TEMPLATE_SETTING_KEY } from '@/lib/seo-title'
+
 import { ARTICLE_COMMENTS_MODES } from '@/lib/comment-settings'
 
 const optionalTrimmedString = z
@@ -238,6 +240,7 @@ const siteInfoSettingKeys = new Set([
   'siteDescription',
   'siteUrl',
   'siteIcon',
+  TITLE_TEMPLATE_SETTING_KEY,
 ])
 
 export const settingBulkUpdateSchema = z

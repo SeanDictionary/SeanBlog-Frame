@@ -10,6 +10,10 @@
 
 ## [Unreleased]
 
+### Fixed
+
+- 设置页「站点信息」卡片点保存报 `Request validation failed.`：表单新增了页面标题模板 `titleTemplate` 字段，但批量更新接口的 site-info 允许键集合未包含它，导致整张卡片（站点名称、描述、URL、图标）都无法保存。
+
 ## [0.7.6] - 2026-12-14
 
 ### Added
