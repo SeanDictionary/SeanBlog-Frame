@@ -97,7 +97,7 @@ export function SearchEnginePushManager({ initial, siteUrl }: Props) {
 
   const pushButton = 'rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium disabled:opacity-50 dark:border-neutral-700'
   const enginePushButton = 'rounded-md border border-neutral-300 px-3 py-1 text-xs font-medium disabled:opacity-50 dark:border-neutral-700'
-  const scopeNote = 'mt-2 text-right text-xs leading-5 text-neutral-500'
+  const scopeNote = 'text-right text-xs leading-5 text-neutral-500'
 
   const keyFileUrl = settings.indexNowKey ? `${siteUrl}/indexnow/${settings.indexNowKey}.txt` : ''
 
@@ -121,9 +121,11 @@ export function SearchEnginePushManager({ initial, siteUrl }: Props) {
               <Switch name="indexNowEnabled" checked={settings.indexNowEnabled} onChange={(value) => setSettings((previous) => ({ ...previous, indexNowEnabled: value }))} label="启用 IndexNow" />
               <span className="text-sm font-medium">IndexNow（Bing / Yandex / Naver 等）</span>
             </div>
-            <button type="button" disabled={isPending || !settings.indexNowEnabled} onClick={() => pushNow(['indexnow'])} className={enginePushButton}>推送</button>
+            <div className="flex flex-col items-end gap-1.5">
+              <button type="button" disabled={isPending || !settings.indexNowEnabled} onClick={() => pushNow(['indexnow'])} className={enginePushButton}>推送</button>
+              <p className={scopeNote}>推送首页、全部已发布文章（IndexNow 无配额限制）</p>
+            </div>
           </div>
-          <p className={scopeNote}>手动推送范围：首页 + 全部已发布文章（IndexNow 无配额限制）</p>
           <div className="flex flex-wrap items-center gap-2">
             <input
               value={settings.indexNowKey}
@@ -145,9 +147,11 @@ export function SearchEnginePushManager({ initial, siteUrl }: Props) {
               <Switch name="baiduPushEnabled" checked={settings.baiduPushEnabled} onChange={(value) => setSettings((previous) => ({ ...previous, baiduPushEnabled: value }))} label="启用百度推送" />
               <span className="text-sm font-medium">百度普通收录 API</span>
             </div>
-            <button type="button" disabled={isPending || !settings.baiduPushEnabled} onClick={() => pushNow(['baidu'])} className={enginePushButton} title="百度每日配额约 10 条">推送</button>
+            <div className="flex flex-col items-end gap-1.5">
+              <button type="button" disabled={isPending || !settings.baiduPushEnabled} onClick={() => pushNow(['baidu'])} className={enginePushButton} title="百度每日配额约 10 条">推送</button>
+              <p className={scopeNote}>推送首页、最近 10 篇文章（百度每日 API 配额约 10 条）</p>
+            </div>
           </div>
-          <p className={scopeNote}>手动推送范围：首页 + 最近 10 篇（百度每日 API 配额约 10 条）</p>
           <input
             value={settings.baiduPushToken}
             onChange={(event) => setSettings((previous) => ({ ...previous, baiduPushToken: event.target.value.trim() }))}
