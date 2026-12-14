@@ -4,7 +4,7 @@
 
 import { recordOperationLog } from '@/lib/services/operation-log-service'
 import { getSiteUrl, listSettings } from '@/lib/services/setting-service'
-import { type PushEngine, type PushResult, readSearchEnginePushSettings } from '@/lib/search-engine-push'
+import { type BaiduPushChannel, type PushEngine, type PushResult, readSearchEnginePushSettings } from '@/lib/search-engine-push'
 
 const INDEXNOW_ENDPOINT = 'https://api.indexnow.org/indexnow'
 const BAIDU_ENDPOINT = 'http://data.zz.baidu.com/urls'
@@ -31,10 +31,11 @@ export async function pushIndexNow(urls: string[], config: { key: string; siteUr
   }
 }
 
-export async function pushBaidu(urls: string[], config: { token: string; siteUrl: string }): Promise<PushResult> {
+export async function pushBaidu(urls: string[], config: { token: string; siteUrl: string; channel: BaiduPushChannel }): Promise<PushResult> {
   const site = new URL(config.siteUrl).host
+  const type = config.channel === 'rapid' ? '&type=daily' : ''
   try {
-    const response = await postWithTimeout(`${BAIDU_ENDPOINT}?site=${encodeURIComponent(site)}&token=${encodeURIComponent(config.token)}`, {
+    const response = await postWithTimeout(`${BAIDU_ENDPOINT}?site=${encodeURIComponent(site)}&token=${encodeURIComponent(config.token)}${type}`, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain; charset=utf-8' },
       body: urls.join('\n'),
@@ -68,7 +69,7 @@ export async function notifySearchEngines(input: { urls: string[]; reason: strin
       result = await pushIndexNow(urls, { key: config.indexNowKey, siteUrl })
     } else {
       if (!config.baiduPushEnabled) continue
-      result = await pushBaidu(urls, { token: config.baiduPushToken, siteUrl })
+      result = await pushBaidu(urls, { token: config.baiduPushToken, siteUrl, channel: config.baiduChannel })
     }
     results.push(result)
     await recordOperationLog({
@@ -77,7 +78,7 @@ export async function notifySearchEngines(input: { urls: string[]; reason: strin
       action: 'search-engine-push',
       targetType: 'search-engine',
       targetId: engine,
-      summary: `推送 ${urls.length} 个 URL 到 ${engine === 'indexnow' ? 'IndexNow（Bing 等）' : '百度'}：${result.detail}`,
+      summary: `推送 ${urls.length} 个 URL 到 ${engine === 'indexnow' ? 'IndexNow（Bing 等）' : config.baiduChannel === 'rapid' ? '百度快速抓取' : '百度普通收录'}：${result.detail}`,
       result: result.ok ? 'SUCCESS' : 'FAILURE',
       error: result.ok ? undefined : new Error(result.detail),
       metadata: { engine, reason: input.reason, urls, status: result.status },

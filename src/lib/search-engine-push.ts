@@ -13,6 +13,10 @@ export const INDEXNOW_ENABLED_KEY = 'indexNowEnabled'
 export const INDEXNOW_KEY_SETTING = 'indexNowKey'
 export const BAIDU_PUSH_ENABLED_KEY = 'baiduPushEnabled'
 export const BAIDU_PUSH_TOKEN_KEY = 'baiduPushToken'
+/** 百度推送渠道：normal = 普通收录，rapid = 快速抓取（需权益；接口同为 data.zz.baidu.com/urls，附加 type=daily）。 */
+export const BAIDU_CHANNEL_KEY = 'baiduPushChannel'
+export type BaiduPushChannel = 'normal' | 'rapid'
+export const BAIDU_MANUAL_PUSH_DEFAULT = 10
 
 export const INDEXNOW_KEY_PATTERN = /^[a-f0-9]{32}$/
 export const BAIDU_TOKEN_PATTERN = /^[A-Za-z0-9]{8,64}$/
@@ -28,6 +32,7 @@ export type SearchEnginePushSettings = {
   indexNowKey: string
   baiduPushEnabled: boolean
   baiduPushToken: string
+  baiduChannel: BaiduPushChannel
 }
 
 export function readSearchEnginePushSettings(settings: Record<string, unknown>): SearchEnginePushSettings {
@@ -37,6 +42,7 @@ export function readSearchEnginePushSettings(settings: Record<string, unknown>):
     indexNowKey: str(settings[INDEXNOW_KEY_SETTING]),
     baiduPushEnabled: settings[BAIDU_PUSH_ENABLED_KEY] === true && BAIDU_TOKEN_PATTERN.test(str(settings[BAIDU_PUSH_TOKEN_KEY])),
     baiduPushToken: str(settings[BAIDU_PUSH_TOKEN_KEY]),
+    baiduChannel: settings[BAIDU_CHANNEL_KEY] === 'rapid' ? 'rapid' : 'normal',
   }
 }
 
