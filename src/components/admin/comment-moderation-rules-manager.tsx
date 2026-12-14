@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 
 import { COMMENT_MODERATION_RULES_SETTING_KEY, parseCommentBlacklistText, validateCommentBlacklistRules, type CommentModerationRules } from '@/lib/comment-moderation-rules'
 import { Card } from '@/components/ui/card'
+import { Switch } from '@/components/ui/switch'
 
 type ApiResponse = {
   error?: { message?: string }
@@ -16,6 +17,8 @@ type CommentModerationRulesManagerProps = {
 
 export function CommentModerationRulesManager({ initialRules }: CommentModerationRulesManagerProps) {
   const [rules, setRules] = useState(initialRules)
+  const [autoApprove, setAutoApprove] = useState(initialRules.autoApprove)
+  const [spamWithoutVisitor, setSpamWithoutVisitor] = useState(initialRules.spamWithoutVisitor)
   const [message, setMessage] = useState<string | null>(null)
   const [isPending, startTransition] = useTransition()
 
@@ -54,6 +57,8 @@ export function CommentModerationRulesManager({ initialRules }: CommentModeratio
         }
 
         setRules(nextRules)
+        setAutoApprove(nextRules.autoApprove)
+        setSpamWithoutVisitor(nextRules.spamWithoutVisitor)
         setMessage('评论自动审批规则已保存。')
       } catch (error) {
         setMessage(error instanceof Error ? error.message : '保存失败。')
@@ -70,12 +75,12 @@ export function CommentModerationRulesManager({ initialRules }: CommentModeratio
 
       <form action={save} className="mt-5 grid gap-4">
         <div className="flex flex-wrap gap-x-6 gap-y-2">
-          <label className="inline-flex items-center gap-2 text-sm font-medium">
-            <input name="autoApprove" type="checkbox" defaultChecked={rules.autoApprove} />
+          <label className="inline-flex items-center gap-3 text-sm font-medium">
+            <Switch name="autoApprove" checked={autoApprove} onChange={setAutoApprove} label="默认通过未命中评论" />
             默认通过未命中评论
           </label>
-          <label className="inline-flex items-center gap-2 text-sm font-medium">
-            <input name="spamWithoutVisitor" type="checkbox" defaultChecked={rules.spamWithoutVisitor} />
+          <label className="inline-flex items-center gap-3 text-sm font-medium">
+            <Switch name="spamWithoutVisitor" checked={spamWithoutVisitor} onChange={setSpamWithoutVisitor} label="无访客标识的评论标记为垃圾" />
             无访客标识的评论标记为垃圾（依赖访问统计）
           </label>
         </div>

@@ -6,6 +6,7 @@ import { useState, useTransition } from 'react'
 import { useAdminToast } from '@/components/admin/admin-toast-provider'
 import { Card } from '@/components/ui/card'
 import { REDIRECT_RULES_SETTING_KEY, formatRedirectRulesError, redirectRulesSchema } from '@/lib/redirect-rules'
+import { Switch } from '@/components/ui/switch'
 import { DEFAULT_TITLE_TEMPLATE, MAX_TITLE_TEMPLATE_LENGTH, TITLE_TEMPLATE_SETTING_KEY } from '@/lib/seo-title'
 
 type Setting = {
@@ -112,6 +113,7 @@ export function SettingsManager({ initialSettings }: SettingsManagerProps) {
   const [operationLogRetentionDays, setOperationLogRetentionDays] = useState(() => buildOperationLogRetentionDays(initialSettings))
   const [ipinfoToken, setIpinfoToken] = useState(() => buildIpinfoToken(initialSettings))
   const [redirectRulesError, setRedirectRulesError] = useState<string | null>(null)
+  const [showFooterRss, setShowFooterRss] = useState(() => getBooleanSetting(initialSettings, 'publicFooterShowRss', true))
   const toast = useAdminToast()
   const [isPending, startTransition] = useTransition()
 
@@ -369,7 +371,10 @@ export function SettingsManager({ initialSettings }: SettingsManagerProps) {
           </div>
           <div className="mt-5 grid gap-4">
             <label className="grid gap-1.5 text-sm">页脚内容（HTML）<textarea name="publicFooterText" defaultValue={stringifyValue(settings.find((s) => s.key === 'publicFooterText')?.value) ?? ''} rows={4} placeholder='<p>© 2024 SeanBlog. All rights reserved.</p>' className="rounded-md border border-neutral-300 bg-white p-3 font-mono text-xs outline-none dark:border-neutral-700 dark:bg-neutral-900" /></label>
-            <label className="inline-flex items-center gap-2 text-sm font-medium"><input name="publicFooterShowRss" type="checkbox" defaultChecked={getBooleanSetting(settings, 'publicFooterShowRss', true)} /> 显示 RSS 入口</label>
+            <label className="inline-flex items-center gap-3 text-sm font-medium">
+              <Switch name="publicFooterShowRss" checked={showFooterRss} onChange={setShowFooterRss} label="显示 RSS 入口" />
+              显示 RSS 入口
+            </label>
           </div>
         </form>
       </Card>
