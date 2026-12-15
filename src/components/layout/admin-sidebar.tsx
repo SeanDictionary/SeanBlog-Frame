@@ -32,6 +32,15 @@ const adminNavigation: Array<{ href: Route; label: string; icon: string; childre
   },
   { href: '/admin/themes' as Route, label: '主题', icon: 'fa-solid fa-palette' },
   { href: '/admin/media', label: '媒体', icon: 'fa-regular fa-images' },
+  {
+    href: '/admin/tasks' as Route,
+    label: '任务',
+    icon: 'fa-solid fa-wrench',
+    children: [
+      { href: '/admin/tasks' as Route, label: '任务列表', icon: 'fa-solid fa-list-check' },
+      { href: '/admin/tasks/runs' as Route, label: '任务历史', icon: 'fa-regular fa-clock' },
+    ],
+  },
   { href: '/admin/logs' as Route, label: '日志', icon: 'fa-solid fa-list-check' },
   { href: '/admin/settings', label: '设置', icon: 'fa-solid fa-sliders' },
 ]

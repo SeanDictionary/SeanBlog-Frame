@@ -93,12 +93,15 @@ function buildArticleData(input: ArticleInput | ArticleUpdateInput, options: { g
     data.slug = resolveSlug({ title: input.title })
   }
 
-  if (input.contentMarkdown !== undefined && (input.excerpt === undefined || input.excerpt === null)) {
-    data.excerpt = createExcerpt(input.contentMarkdown, 200)
-  }
-
-  if (input.excerpt !== undefined && input.excerpt !== null) {
+  // 摘要为空 → 由正文自动生成并标记 excerptAuto；填写了摘要 → 视为手动撰写，不再自动重算
+  if (input.excerpt === undefined || input.excerpt === null || (typeof input.excerpt === 'string' && !input.excerpt.trim())) {
+    if (input.contentMarkdown !== undefined) {
+      data.excerpt = createExcerpt(input.contentMarkdown, 200)
+      data.excerptAuto = true
+    }
+  } else {
     data.excerpt = input.excerpt
+    data.excerptAuto = false
   }
 
   if (input.coverImage !== undefined) {
@@ -1228,12 +1231,7 @@ export async function backfillArticleSearchContent(options: { force?: boolean; l
       continue
     }
     try {
-      const markdown = await readMarkdownFromStorage(article)
-      const contentHtml = await markdownToHtml(markdown)
-      const searchText = buildSearchText(article.title, article.excerpt ?? '', markdown)
-      // raw SQL 只写这两列：绕过 Prisma 的 @updatedAt，避免维护性回填把文章的更新时间
-      // （如导入时保留的 WP 修改时间）踩成当前时刻。
-      await prisma.$executeRaw`UPDATE "Article" SET "contentHtml" = ${contentHtml}, "search_text" = ${searchText} WHERE "id" = ${article.id}`
+      await rerenderArticleContent(article)
       processed++
     } catch (error) {
       errors.push({
@@ -1609,4 +1607,48 @@ function notifySearchEnginesForArticle(article: { status?: string; slug?: string
       // 推送为尽力而为，任何异常都不影响文章保存
     }
   })()
+}
+
+export type RerenderSource = {
+  id: string
+  title: string
+  excerpt: string | null
+  contentPath: string | null
+  legacyContentMarkdown: string | null
+}
+
+/**
+ * 用文章 Markdown 重新渲染 contentHtml 并生成 searchText（原生 SQL 写入，不改动 updatedAt）。
+ * 供回填接口与维护任务共用。返回渲染结果的基本信息。
+ */
+export async function rerenderArticleContent(article: RerenderSource) {
+  const markdown = await readMarkdownFromStorage(article as Parameters<typeof readMarkdownFromStorage>[0])
+  const contentHtml = await markdownToHtml(markdown)
+  const searchText = buildSearchText(article.title, article.excerpt ?? '', markdown)
+  // raw SQL 只写这两列：绕过 Prisma 的 @updatedAt，避免维护性操作改动文章更新时间
+  await getPrisma().$executeRaw`UPDATE "Article" SET "contentHtml" = ${contentHtml}, "search_text" = ${searchText} WHERE "id" = ${article.id}`
+  return { contentLength: contentHtml.length, searchLength: searchText.length }
+}
+
+/**
+ * 重算自动摘要：摘要为空或与当前正文自动生成结果一致（即从未手动修改）的文章，
+ * 按当前规则重新生成并标记 excerptAuto；手动撰写过的摘要原样保留并标记为非自动。
+ * 原生 SQL 写入，不改动 updatedAt。
+ */
+export async function recalculateArticleExcerpt(article: RerenderSource & { excerptAuto: boolean }) {
+  const markdown = await readMarkdownFromStorage(article as Parameters<typeof readMarkdownFromStorage>[0])
+  const generated = createExcerpt(markdown, 200)
+  const current = (article.excerpt ?? '').trim()
+  const isManual = current !== '' && current !== generated && article.excerptAuto === false
+  if (isManual) return { action: 'kept' as const, generated }
+  await getPrisma().$executeRaw`UPDATE "Article" SET "excerpt" = ${generated}, "excerptAuto" = true WHERE "id" = ${article.id}`
+  return { action: 'regenerated' as const, generated }
+}
+
+/** 维护任务用的文章清单（只含重渲染 / 重算摘要需要的字段）。 */
+export async function listArticlesForMaintenance() {
+  return getPrisma().article.findMany({
+    select: { id: true, slug: true, title: true, excerpt: true, excerptAuto: true, contentPath: true, legacyContentMarkdown: true },
+    orderBy: { createdAt: 'asc' },
+  })
 }

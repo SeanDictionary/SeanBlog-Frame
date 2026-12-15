@@ -110,6 +110,7 @@ model Article {
   title                 String
   slug                  String        @unique
   excerpt               String?
+  excerptAuto           Boolean             @default(false) // true：由正文自动生成，正文变化时重算；false：手动撰写，保留
   contentPath           String?       // content/articles/{articleId}/index.md
   legacyContentMarkdown String?       @map("contentMarkdown") // 迁移期回退来源
   legacyContentHtml     String?       @map("contentHtml")     // 预渲染 HTML 缓存（新建/编辑/导入时生成；NULL 时文章页回退实时 Shiki 渲染）
@@ -373,6 +374,10 @@ model AnalyticsEvent {
 - 默认统计范围为 180 天（硬编码常量 `DEFAULT_ANALYTICS_RANGE_DAYS`），事件明细永久保存，不做保留清理
 
 ### 4.5b Visitor（访客注册表）访客注册表，每个唯一 visitorId 一行，用于快速计数访客数和判断新老访客。```model Visitor {  visitorId       String   @id  firstSeenAt     DateTime @default(now())  lastSeenAt      DateTime @default(now())  visitCount      Int      @default(1)  analyticsEvents AnalyticsEvent[]  comments        Comment[]  @@index([lastSeenAt])  @@index([firstSeenAt])}```- `visitorId` 是客户端 localStorage 生成的随机 UUID，直接做主键- `firstSeenAt` / `lastSeenAt` 用于判定区间内是否有该访客（lastSeenAt ≥ T ⟺ 在 [T,now] 有访问）### 4.5c AnalyticsDailyStat（每日访问量物化）每日按维度的访问量聚合表，用于快速计算区间访问量、趋势和 Top 内容，避免全量扫描事件表。```enum AnalyticsDimension { all article category tag }model AnalyticsDailyStat {  date       DateTime  dimension  AnalyticsDimension  contentId  String  views      Int      @default(0)  @@id([date, dimension, contentId])  @@index([dimension, date])  @@index([contentId, date])}```- `contentId` 为 article/category/tag 的 id，`dimension=all` 时为空串- 复合主键确保每天每维度每内容一行
+### 4.5d MaintenanceTaskRun（任务运行记录）
+
+维护任务（随版本发布的内容迁移 / 维护脚本）的每次运行一行。`logs` 为逐条日志数组（`{t, level, m, d?}`），`stats` 为任务统计，`status` 为 running / success / failed / interrupted（进程重启导致未结束）。操作日志只记启动与结果并通过 `metadata.runId` 关联到这里。
+
 ### 4.6 OperationLog（操作日志）
 
 ```prisma

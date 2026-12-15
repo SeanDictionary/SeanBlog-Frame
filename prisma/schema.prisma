@@ -60,6 +60,7 @@ model Article {
   title                 String
   slug                  String              @unique
   excerpt               String?
+  excerptAuto           Boolean             @default(false)
   contentPath           String?
   legacyContentMarkdown String?             @map("contentMarkdown")
   legacyContentHtml     String?             @map("contentHtml")
@@ -279,4 +280,28 @@ model OperationLog {
   @@index([module, createdAt])
   @@index([actorType, createdAt])
   @@index([targetType, targetId])
+}
+
+// 维护任务（随框架版本发布的内容迁移 / 维护脚本）的一次运行记录。
+// 平台操作日志只记任务的启动与结果，完整输出（逐条日志、统计、错误）保存在这里。
+model MaintenanceTaskRun {
+  id         String    @id @default(cuid())
+  taskKey    String
+  taskName   String
+  trigger    String // manual
+  status     String // running | success | failed | interrupted
+  appVersion String
+  actorId    String?
+  actorName  String?
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+  durationMs Int?
+  summary    String?
+  error      String?
+  stats      Json?
+  logCount   Int       @default(0)
+  logs       Json
+
+  @@index([taskKey, startedAt])
+  @@index([status, startedAt])
 }

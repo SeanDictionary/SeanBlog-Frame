@@ -1,6 +1,8 @@
 'use client'
 
 import type { OperationLogResult } from '@prisma/client'
+import Link from 'next/link'
+import type { Route } from 'next'
 import { useEffect, useId, useRef, useState } from 'react'
 
 import { Badge, type BadgeTone } from '@/components/ui/badge'
@@ -22,6 +24,13 @@ type LogItem = {
   method: string | null
   path: string | null
   metadata: unknown
+}
+
+/** 维护任务日志的 metadata.runUrl：跳转到任务历史的运行详情。 */
+function runUrlOf(log: LogItem): string | null {
+  if (log.targetType !== 'maintenance-task' || !log.metadata || typeof log.metadata !== 'object') return null
+  const url = (log.metadata as Record<string, unknown>).runUrl
+  return typeof url === 'string' && url.startsWith('/admin/tasks/runs/') ? url : null
 }
 
 type LogsTableProps = {
@@ -122,6 +131,7 @@ function LogDetailDialog({ log, onClose }: { log: LogItem; onClose: () => void }
               <dt className="text-neutral-500">目标</dt>
               <dd className="font-mono text-xs text-neutral-600 dark:text-neutral-400">
                 {log.targetType}: {log.targetId ?? '-'}
+                {runUrlOf(log) && <Link href={runUrlOf(log) as Route} className="ml-2 font-sans text-blue-600 hover:underline dark:text-blue-300">查看运行记录 →</Link>}
               </dd>
             </div>
           )}
@@ -209,6 +219,7 @@ export function LogsTable({ items }: LogsTableProps) {
                     {log.targetType && (
                       <p className="mt-0.5 font-mono text-xs text-neutral-500 truncate" title={`${log.targetType}: ${log.targetId ?? '-'}`}>
                         {log.targetType}: <span className="text-neutral-600 dark:text-neutral-400">{truncate(log.targetId ?? '-', 20)}</span>
+                        {runUrlOf(log) && <Link href={runUrlOf(log) as Route} className="ml-2 font-sans text-blue-600 hover:underline dark:text-blue-300">查看运行记录 →</Link>}
                       </p>
                     )}
                   </td>
