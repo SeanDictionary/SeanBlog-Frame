@@ -36,6 +36,8 @@ SERVICES="${SERVICES:-app updater secrets}"   # 本次要更新的服务；首�
 KEEP_BACKUPS="${KEEP_BACKUPS:-5}"    # 备份保留份数
 STATE_DIR=".seanblog"
 PREV_TAG_FILE="$STATE_DIR/previous-tag"
+PREV_IMAGE_FILE="$STATE_DIR/previous-image"   # 升级前运行容器的镜像 ID（回退时精确还原，不依赖可能滚动的标签）
+PREV_VERSION_FILE="$STATE_DIR/previous-version"
 UPGRADE_LOG="$STATE_DIR/upgrade.log"
 BACKUP_ROOT="backups"
 CHECK_ONLY=0
@@ -147,11 +149,25 @@ fi
 
 prev_tag="$(cat "$PREV_TAG_FILE" 2>/dev/null || true)"
 cur_tag="$(current_tag)"
+prev_image="$(cat "$PREV_IMAGE_FILE" 2>/dev/null || true)"
+prev_version="$(cat "$PREV_VERSION_FILE" 2>/dev/null || true)"
+rollback_tag="rollback-$(date +%Y%m%d%H%M%S)"
 if [ "$ROLLBACK" -eq 1 ]; then
-  [ -n "$prev_tag" ] || die "没有可回退的版本记录（$PREV_TAG_FILE 不存在）。可手动指定：IMAGE_TAG=<版本> bash install.sh"
-  target_tag="$prev_tag"
-  [ -n "${IMAGE_TAG:-}" ] && target_tag="$IMAGE_TAG"
   if [ "$first_install" -eq 1 ]; then die "当前未安装，无需回退。"; fi
+  if [ -n "${IMAGE_TAG:-}" ]; then
+    target_tag="$IMAGE_TAG"
+  elif [ -n "$prev_image" ] && docker image inspect "$prev_image" >/dev/null 2>&1; then
+    # 优先还原升级前记录的镜像 ID：给它打一个本地标签供 compose 使用，拉取时该标签只存在于本地
+    image_name="${IMAGE_NAME:-ghcr.io/seandictionary/seanblog-frame}"
+    docker tag "$prev_image" "$image_name:$rollback_tag"
+    target_tag="$rollback_tag"
+    export ROLLBACK_LOCAL_IMAGE=1
+  elif [ -n "$prev_tag" ]; then
+    target_tag="$prev_tag"
+    warn "没有升级前镜像的记录，按标签 $prev_tag 回退；若该标签已指向新镜像，回退可能不会生效"
+  else
+    die "没有可回退的版本记录（$PREV_IMAGE_FILE / $PREV_TAG_FILE 不存在）。可手动指定：IMAGE_TAG=<版本> bash install.sh --rollback"
+  fi
 elif [ -n "${IMAGE_TAG:-}" ]; then
   target_tag="$IMAGE_TAG"
 else
@@ -166,6 +182,7 @@ log "模式：$([ "$ROLLBACK" -eq 1 ] && echo 回退 || ([ "$first_install" -eq 
 printf '  当前运行版本：%s\n' "${old_version:-未运行}"
 printf '  当前镜像标签：%s\n' "$cur_tag"
 printf '  目标镜像标签：%s\n' "$target_tag"
+[ "$ROLLBACK" -eq 1 ] && [ -n "$prev_version" ] && printf '  将回退到版本：%s\n' "$prev_version"
 printf '  将更新的服务：%s\n' "$services"
 if [ "$ROLLBACK" -eq 0 ] && [ "$first_install" -eq 0 ] && [ "$target_tag" = "$cur_tag" ] && [ "$target_tag" != "latest" ]; then
   warn "目标标签与当前标签相同（$target_tag）：只会重新拉取该标签的镜像，通常不会变化。"
@@ -221,8 +238,12 @@ write_tag "$target_tag"
 
 # --- 6. 拉取镜像并启动 ---
 start_started=$(date +%s)
-log "拉取镜像（首次部署会下载镜像，耗时较长）"
-if ! docker compose pull $services; then
+if [ "${ROLLBACK_LOCAL_IMAGE:-0}" = "1" ]; then
+  log "回退使用本地保留的升级前镜像，跳过拉取"
+else
+  log "拉取镜像（首次部署会下载镜像，耗时较长）"
+fi
+if [ "${ROLLBACK_LOCAL_IMAGE:-0}" != "1" ] && ! docker compose pull $services; then
   echo "" >&2
   echo "!! 镜像拉取失败（目标标签 $target_tag），已停止；正在运行的容器与数据未被改动。" >&2
   write_tag "$cur_tag"
@@ -288,6 +309,8 @@ fi
 if [ "$ROLLBACK" -eq 0 ] && [ "$first_install" -eq 0 ]; then
   mkdir -p "$STATE_DIR"
   echo "$cur_tag" > "$PREV_TAG_FILE"
+  docker inspect seanblog-app --format '{{.Image}}' > "$PREV_IMAGE_FILE" 2>/dev/null || true
+  echo "${old_version:-}" > "$PREV_VERSION_FILE"
 fi
 
 if [ "$ROLLBACK" -eq 1 ]; then
