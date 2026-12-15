@@ -187,7 +187,7 @@ export async function markInterruptedRuns() {
   const cutoff = new Date(Date.now() - STALE_RUNNING_MS)
   const inMemory = [...running.values()]
   const result = await getPrisma().maintenanceTaskRun.updateMany({
-    where: { status: 'running', startedAt: { lt: cutoff }, ...(inMemory.length ? { id: { notIn: inMemory } } : {}) },
+    where: { status: 'running', startedAt: { lt: cutoff }, taskKey: { notIn: ['framework-update', 'framework-rollback'] }, ...(inMemory.length ? { id: { notIn: inMemory } } : {}) },
     data: { status: 'interrupted', finishedAt: new Date(), error: '运行超时未结束（可能因服务重启中断）' },
   })
   return result.count

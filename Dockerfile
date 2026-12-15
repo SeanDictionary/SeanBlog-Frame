@@ -36,9 +36,8 @@ COPY --from=builder --chown=nextjs:nodejs /app/themes ./themes
 COPY --from=builder --chown=nextjs:nodejs /app/themes/seanblog-default ./theme-seed/seanblog-default
 COPY --from=builder --chown=nextjs:nodejs /app/prisma ./prisma
 COPY --from=builder --chown=nextjs:nodejs /app/scripts ./scripts
-# 部署文件随镜像携带：install.sh 在无法访问 GitHub raw 时可回退到镜像内的 compose；
-# updater 服务也使用镜像内的 install.sh 执行更新。
-COPY --chown=nextjs:nodejs docker-compose.yml install.sh ./
+# install.sh 随镜像携带：后台一键更新（updater 服务）使用与当前镜像配套的脚本。
+COPY --chown=nextjs:nodejs install.sh ./
 # docker CLI 与 compose 插件：供 updater 服务（同一镜像，入口为 scripts/updater-server.mjs）
 # 在容器内执行 install.sh 完成备份 / 拉取 / 重建；app 本身不使用。
 RUN apk add --no-cache docker-cli docker-cli-compose

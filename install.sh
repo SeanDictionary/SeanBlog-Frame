@@ -91,39 +91,27 @@ command -v curl >/dev/null 2>&1 || die "未检测到 curl，请先安装。"
 # 升级时新版本可能新增卷/服务/环境变量（如 seanblog_uploads 卷），仅判断本地
 # 文件是否存在会沿用过期版本，导致新镜像需要的挂载不生效。这里始终拉取最新版
 # 比对：本地有改动则备份后替换，相同则跳过；离线时回退到本地版本。
+# compose 只从仓库 raw 地址下载；下载失败视为网络问题，直接报错停止（不使用其他来源）。
 ensure_compose() {
   local tmp="${COMPOSE_FILE}.tmp.$$"
-  if curl -fsSL "$RAW/$COMPOSE_FILE" -o "$tmp" 2>/dev/null; then
-    if [ ! -f "$COMPOSE_FILE" ]; then
-      mv -f "$tmp" "$COMPOSE_FILE"
-      log "已下载最新 $COMPOSE_FILE"
-    elif cmp -s "$COMPOSE_FILE" "$tmp"; then
-      rm -f "$tmp"
-      log "本地 $COMPOSE_FILE 已是最新"
-    else
-      local backup="${COMPOSE_FILE}.bak.$(date +%Y%m%d%H%M%S)"
-      cp -f "$COMPOSE_FILE" "$backup"
-      mv -f "$tmp" "$COMPOSE_FILE"
-      warn "本地 $COMPOSE_FILE 已过期，已备份为 $backup 并更新为最新版（如需保留本地改动可从备份恢复）"
-    fi
-  else
+  if ! curl -fsSL "$RAW/$COMPOSE_FILE" -o "$tmp"; then
     rm -f "$tmp"
-    # 回退 1：从运行中的 app 容器取镜像内置的 compose（与当前镜像版本匹配）
-    if [ "$UPDATER_RUN" != "1" ] && docker compose cp app:/app/docker-compose.yml "$tmp" >/dev/null 2>&1 && [ -s "$tmp" ]; then
-      if [ ! -f "$COMPOSE_FILE" ]; then
-        mv -f "$tmp" "$COMPOSE_FILE"; log "已使用镜像内置的 $COMPOSE_FILE"
-      elif cmp -s "$COMPOSE_FILE" "$tmp"; then
-        rm -f "$tmp"; log "本地 $COMPOSE_FILE 与当前镜像一致"
-      else
-        local backup="${COMPOSE_FILE}.bak.$(date +%Y%m%d%H%M%S)"
-        cp -f "$COMPOSE_FILE" "$backup"; mv -f "$tmp" "$COMPOSE_FILE"
-        warn "无法访问 GitHub，已用镜像内置的 $COMPOSE_FILE 更新本地文件（旧文件备份为 $backup）"
-      fi
-    elif [ -f "$COMPOSE_FILE" ]; then
-      warn "无法从仓库拉取最新 $COMPOSE_FILE（离线/网络受限），沿用本地版本"
-    else
-      die "无 $COMPOSE_FILE 且无法从仓库下载（离线/网络受限）"
-    fi
+    echo "" >&2
+    echo "!! 无法从 $RAW/$COMPOSE_FILE 下载 docker-compose.yml，已停止。" >&2
+    echo "   请检查服务器网络（raw.githubusercontent.com 是否可达）后重试。" >&2
+    exit 1
+  fi
+  if [ ! -f "$COMPOSE_FILE" ]; then
+    mv -f "$tmp" "$COMPOSE_FILE"
+    log "已下载 $COMPOSE_FILE"
+  elif cmp -s "$COMPOSE_FILE" "$tmp"; then
+    rm -f "$tmp"
+    log "本地 $COMPOSE_FILE 已是最新"
+  else
+    local backup="${COMPOSE_FILE}.bak.$(date +%Y%m%d%H%M%S)"
+    cp -f "$COMPOSE_FILE" "$backup"
+    mv -f "$tmp" "$COMPOSE_FILE"
+    warn "本地 $COMPOSE_FILE 与仓库不同，已备份为 $backup 并更新为仓库版本（如需保留本地改动可从备份恢复）"
   fi
 }
 ensure_compose
@@ -163,8 +151,8 @@ fi
 
 # 数据库镜像是否会在本次更新中变化（仅在包含 db 时提示）
 if printf '%s' "$services" | grep -qw db && [ "$first_install" -eq 0 ]; then
-  db_local=$(docker image inspect --format '{{index .RepoDigests 0}}' postgres:16-alpine 2>/dev/null || true)
-  db_remote=$(docker manifest inspect postgres:16-alpine 2>/dev/null | sed -n 's/.*"digest": *"\(sha256:[a-f0-9]*\)".*/\1/p' | head -1 || true)
+  db_local=$(docker image inspect --format '{{index .RepoDigests 0}}' postgres:16-alpine 2>&1)
+  db_remote=$(docker manifest inspect postgres:16-alpine 2>&1 | sed -n 's/.*"digest": *"\(sha256:[a-f0-9]*\)".*/\1/p' | head -1)
   if [ -n "$db_local" ] && [ -n "$db_remote" ]; then
     case "$db_local" in *"$db_remote") printf '  数据库镜像：%s已是最新%s\n' "$c_green" "$c_reset" ;; *) printf '  数据库镜像：%s有新版本，本次将重建数据库容器（数据在卷中不受影响）%s\n' "$c_yellow" "$c_reset" ;; esac
   fi
@@ -213,17 +201,47 @@ fi
 write_tag "$target_tag"
 
 # --- 6. 拉取镜像并启动 ---
-pull_ok=0
-log "拉取镜像并启动（首次部署会下载镜像，耗时较长）"
-if docker compose pull $services; then
-  pull_ok=1
-else
-  if [ "$ROLLBACK" -eq 1 ]; then
-    die "回退失败：无法拉取镜像 $target_tag。可检查网络后重试，或 IMAGE_TAG=<其他版本> bash install.sh --rollback"
-  fi
-  warn "拉取镜像失败（可能离线或网络受限），尝试用本地已有镜像启动"
-fi
 start_started=$(date +%s)
+log "拉取镜像（首次部署会下载镜像，耗时较长）"
+if ! docker compose pull $services; then
+  echo "" >&2
+  echo "!! 镜像拉取失败（目标标签 $target_tag），已停止；正在运行的容器与数据未被改动。" >&2
+  append_upgrade_log "$([ "$ROLLBACK" -eq 1 ] && echo rollback || echo upgrade)" "$cur_tag" "$target_tag" "PULL_FAILED" "$(( $(date +%s) - start_started ))s"
+  exit 1
+fi
+
+# 首次安装 / 回退：直接启动（回退目标为已运行过的版本）。升级：先用新镜像起候选容器做健康验证，
+# 通过后再替换正在运行的容器；候选验证失败时删除候选容器，旧容器不受影响。
+if [ "$ROLLBACK" -eq 0 ] && [ "$first_install" -eq 0 ]; then
+  log "使用新镜像启动候选容器进行健康验证（不影响正在运行的容器）"
+  docker rm -f seanblog-app-candidate >/dev/null 2>&1 || true
+  if ! docker compose run -d --no-deps --name seanblog-app-candidate --entrypoint /bin/sh app -c "cd /app && exec node server.js"; then
+    echo "" >&2
+    echo "!! 候选容器启动失败，已停止；正在运行的容器与数据未被改动。" >&2
+    append_upgrade_log upgrade "$cur_tag" "$target_tag" "CANDIDATE_START_FAILED" "$(( $(date +%s) - start_started ))s"
+    exit 1
+  fi
+  candidate_ok=0
+  elapsed=0
+  while [ "$elapsed" -lt 60 ]; do
+    if docker exec seanblog-app-candidate node -e "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" >/dev/null 2>&1; then
+      candidate_ok=1; break
+    fi
+    sleep 2
+    elapsed=$((elapsed + 2))
+  done
+  if [ "$candidate_ok" -ne 1 ]; then
+    echo "" >&2
+    echo "!! 新镜像候选容器未通过健康检查，日志如下：" >&2
+    docker logs seanblog-app-candidate >&2 2>&1 || true
+    docker rm -f seanblog-app-candidate >/dev/null 2>&1 || true
+    echo "!! 已停止；正在运行的容器与数据未被改动。" >&2
+    append_upgrade_log upgrade "$cur_tag" "$target_tag" "CANDIDATE_UNHEALTHY" "$(( $(date +%s) - start_started ))s"
+    exit 1
+  fi
+  log "候选容器健康，开始切换"
+fi
+
 if [ "$ROLLBACK" -eq 1 ]; then
   docker compose up -d app
 else
@@ -259,6 +277,9 @@ if [ "$ready" -ne 1 ]; then
   exit 1
 fi
 
+if [ "$ROLLBACK" -eq 0 ] && [ "$first_install" -eq 0 ]; then
+  docker rm -f seanblog-app-candidate >/dev/null 2>&1 || true
+fi
 pending_tasks="$(printf '%s' "$health_body" | sed -n 's/.*"pendingTasks":\([0-9]*\).*/\1/p' | head -1)"
 append_upgrade_log "$([ "$ROLLBACK" -eq 1 ] && echo rollback || ([ "$first_install" -eq 1 ] && echo install || echo upgrade))" "$cur_tag" "$target_tag" "OK" "${duration}s"
 
@@ -266,13 +287,7 @@ append_upgrade_log "$([ "$ROLLBACK" -eq 1 ] && echo rollback || ([ "$first_insta
 pw=$(docker compose logs app 2>/dev/null | grep -E 'Password:' | tail -1 | awk '{print $NF}' || true)
 
 echo ""
-if [ "$pull_ok" -eq 1 ]; then
-  printf '%s==> 镜像已更新到 %s%s\n' "$c_green" "$target_tag" "$c_reset"
-elif [ "$first_install" -eq 1 ]; then
-  printf '%s==> 已用本地镜像启动%s\n' "$c_yellow" "$c_reset"
-else
-  printf '%s!! 镜像拉取失败，本次升级未生效，仍运行旧镜像%s\n' "$c_red" "$c_reset"
-fi
+printf '%s==> 镜像 %s 已启动%s\n' "$c_green" "$target_tag" "$c_reset"
 printf '\n'
 printf '%s================== SeanBlog Frame ==================%s\n' "$c_green" "$c_reset"
 if [ -n "$new_version" ]; then
@@ -309,11 +324,4 @@ printf '  检查    ：bash install.sh --check（不改动任何东西）\n'
 printf '  回退    ：ROLLBACK=1 bash install.sh（回到上一次升级前的版本）\n'
 printf '  备份    ：%s/（每次升级前自动备份，保留 %s 份）\n' "$BACKUP_ROOT" "$KEEP_BACKUPS"
 printf '  升级记录：%s\n' "$UPGRADE_LOG"
-if [ "$pull_ok" -ne 1 ] && [ "$first_install" -eq 0 ]; then
-  printf '\n'
-  printf '%s本次升级未生效：镜像拉取失败，仍运行旧镜像。建议：\n' "$c_red"
-  printf '  - 多重试几次：bash install.sh\n'
-  printf '  - 或给 docker 配置代理后重试\n'
-  printf '  - 当前运行版本：${new_version:-未知}%s\n' "$c_reset"
-fi
 printf '%s====================================================%s\n' "$c_green" "$c_reset"

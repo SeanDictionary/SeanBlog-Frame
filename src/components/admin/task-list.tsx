@@ -75,9 +75,13 @@ export function TaskList({ tasks: initialTasks }: { tasks: TaskItem[] }) {
                 {task.estimatedDuration && <span>预计耗时 {task.estimatedDuration}</span>}
               </div>
             </div>
-            <button type="button" disabled={task.running || pendingKey === task.key} onClick={() => run(task)} className="shrink-0 rounded-md bg-neutral-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-950">
-              {task.running ? '运行中…' : pendingKey === task.key ? '启动中…' : '运行'}
-            </button>
+            {task.key.startsWith('framework-') ? (
+              <span className="shrink-0 self-center text-xs text-neutral-500">在侧边栏底部版本号处发起</span>
+            ) : (
+              <button type="button" disabled={task.running || pendingKey === task.key} onClick={() => run(task)} className="shrink-0 rounded-md bg-neutral-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-950">
+                {task.running ? '运行中…' : pendingKey === task.key ? '启动中…' : '运行'}
+              </button>
+            )}
           </div>
 
           <div className="mt-4 border-t border-neutral-100 pt-3 text-sm dark:border-neutral-900">

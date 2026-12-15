@@ -2,6 +2,9 @@
 
 import { useEffect, useRef, useState } from 'react'
 
+import Link from 'next/link'
+import type { Route } from 'next'
+
 import { useAdminToast } from '@/components/admin/admin-toast-provider'
 
 export type VersionInfo = {
@@ -15,18 +18,7 @@ export type VersionInfo = {
   error: boolean
 }
 
-type RunState = {
-  id: string | null
-  mode: 'upgrade' | 'rollback' | null
-  startedAt: string | null
-  finishedAt: string | null
-  exitCode: number | null
-  running: boolean
-  log: string
-  nextOffset: number
-}
-
-type StatusResponse = { available: boolean; state: RunState | null; error?: { message?: string } }
+type StatusResponse = { status: 'running' | 'success' | 'failed' | 'interrupted'; finishedAt: string | null; exitSummary: string | null; text: string; nextOffset: number; error?: { message?: string } }
 
 const POLL_INTERVAL_MS = 1500
 
@@ -36,54 +28,53 @@ const POLL_INTERVAL_MS = 1500
  */
 export function UpdateDialog({ version }: { version: VersionInfo }) {
   const [open, setOpen] = useState(false)
-  const [state, setState] = useState<RunState | null>(null)
+  const [runId, setRunId] = useState<string | null>(null)
+  const [status, setStatus] = useState<StatusResponse['status'] | null>(null)
+  const [exitSummary, setExitSummary] = useState<string | null>(null)
   const [unavailable, setUnavailable] = useState(false)
   const [starting, setStarting] = useState(false)
   const [confirming, setConfirming] = useState<'upgrade' | 'rollback' | null>(null)
   const outputRef = useRef<HTMLPreElement | null>(null)
   const offsetRef = useRef(0)
   const logRef = useRef('')
+  const [logText, setLogText] = useState('')
   const toast = useAdminToast()
 
   function openDialog() {
     setOpen(true)
     setUnavailable(false)
-    void refreshStatus()
+    if (runId) void refreshStatus()
   }
 
   async function refreshStatus() {
+    if (!runId) return
     try {
-      const response = await fetch(`/api/admin/update/status?offset=${offsetRef.current}`, { headers: { 'same-origin': '1' } })
+      const response = await fetch(`/api/admin/update/status?runId=${encodeURIComponent(runId)}&offset=${offsetRef.current}`, { headers: { 'same-origin': '1' } })
       const data = (await response.json()) as StatusResponse
       if (!response.ok) throw new Error(data.error?.message ?? '状态读取失败')
-      setUnavailable(!data.available)
-      if (data.state) applyState(data.state)
+      if (data.text) logRef.current = (logRef.current + data.text).slice(-200_000)
+      offsetRef.current = data.nextOffset
+      setStatus(data.status)
+      setExitSummary(data.exitSummary)
+      setLogText(logRef.current)
     } catch {
       // app 自身重启期间请求会失败，轮询会继续重试
     }
   }
 
-  function applyState(next: RunState) {
-    if (next.log) {
-      logRef.current = (logRef.current + next.log).slice(-200_000)
-    }
-    offsetRef.current = next.nextOffset
-    setState({ ...next, log: logRef.current })
-  }
-
   // 弹窗打开且处于运行中时轮询增量日志
   useEffect(() => {
     if (!open) return
-    if (!(state?.running || starting)) return
+    if (!(status === 'running' || starting)) return
     const timer = setInterval(() => { void refreshStatus() }, POLL_INTERVAL_MS)
     return () => clearInterval(timer)
-  }, [open, state?.running, starting])
+  }, [open, status, starting])
 
   // 自动滚到底部
   useEffect(() => {
     const element = outputRef.current
     if (element) element.scrollTop = element.scrollHeight
-  }, [state?.log])
+  }, [logText])
 
   async function start(mode: 'upgrade' | 'rollback') {
     setConfirming(null)
@@ -94,12 +85,15 @@ export function UpdateDialog({ version }: { version: VersionInfo }) {
         headers: { 'Content-Type': 'application/json', 'same-origin': '1' },
         body: JSON.stringify({ mode }),
       })
-      const data = (await response.json()) as { state?: RunState; error?: { message?: string } }
-      if (!response.ok || !data.state) throw new Error(data.error?.message ?? '启动失败。')
+      const data = (await response.json()) as { runId?: string; error?: { message?: string } }
+      if (response.status === 503) { setUnavailable(true); return }
+      if (!response.ok || !data.runId) throw new Error(data.error?.message ?? '启动失败。')
       offsetRef.current = 0
       logRef.current = ''
-      applyState({ ...data.state, log: '' })
-      toast.success(mode === 'rollback' ? '正在回退…' : '正在更新…')
+      setLogText('')
+      setRunId(data.runId)
+      setStatus('running')
+      toast.success(mode === 'rollback' ? '正在回退，可在任务历史查看进度…' : '正在更新，可在任务历史查看进度…')
     } catch (error) {
       toast.error(error instanceof Error ? error.message : '启动失败。')
     } finally {
@@ -107,9 +101,8 @@ export function UpdateDialog({ version }: { version: VersionInfo }) {
     }
   }
 
-  const running = Boolean(state?.running) || starting
-  const finished = state && !state.running && state.finishedAt ? state : null
-  const lastLineOf = (text: string) => text.trim().split('\n').filter(Boolean).at(-1) ?? ''
+  const running = status === 'running' || starting
+  const finished = status === 'success' || status === 'failed'
 
   return (
     <>
@@ -156,15 +149,14 @@ export function UpdateDialog({ version }: { version: VersionInfo }) {
                 </div>
               )}
 
-              {(state?.log || running) && (
+              {(logText || running) && (
                 <div className="grid gap-1">
                   <p className="flex items-center justify-between text-xs font-medium text-neutral-600 dark:text-neutral-400">
-                    <span>{running ? <span className="text-blue-600 dark:text-blue-300">更新输出（实时）…</span> : finished?.exitCode === 0 ? <span className="text-green-700 dark:text-green-400">更新完成</span> : <span className="text-red-600 dark:text-red-400">更新失败（退出码 {finished?.exitCode}）</span>}</span>
-                    {state?.mode && <span className="text-neutral-500">{state.mode === 'rollback' ? '回退' : '升级'}</span>}
+                    <span>{running ? <span className="text-blue-600 dark:text-blue-300">更新输出（实时，原样显示 install.sh 的输出）…</span> : status === 'success' ? <span className="text-green-700 dark:text-green-400">更新完成</span> : <span className="text-red-600 dark:text-red-400">更新失败{exitSummary ? `（${exitSummary}）` : ''}</span>}</span>
+                    {runId && <Link href={`/admin/tasks/runs/${runId}` as Route} className="text-blue-600 hover:underline dark:text-blue-300">在任务历史中查看</Link>}
                   </p>
-                  <pre ref={outputRef} className="h-64 overflow-auto whitespace-pre-wrap rounded-md bg-neutral-950 p-3 font-mono text-xs leading-5 text-neutral-100">{state?.log || (running ? '正在启动更新服务…' : '')}</pre>
-                  {running && !state?.running && <p className="text-xs text-neutral-500">等待更新服务响应…</p>}
-                  {running && state?.running && !lastLineOf(state.log) && <p className="text-xs text-neutral-500">服务重启期间暂时无法获取输出，恢复后会自动继续。</p>}
+                  <pre ref={outputRef} className="h-64 overflow-auto whitespace-pre-wrap break-all rounded-md bg-neutral-950 p-3 font-mono text-xs leading-5 text-neutral-100">{logText || (running ? '等待输出…' : '')}</pre>
+                  {running && <p className="text-xs text-neutral-500">刷新或离开页面不影响更新；服务重启期间输出会暂停，恢复后自动继续。</p>}
                 </div>
               )}
             </div>

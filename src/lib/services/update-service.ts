@@ -1,29 +1,39 @@
 /**
- * 后台一键更新：app 不直接操作 Docker，而是调用 compose 内网的 updater 服务
- * （scripts/updater-server.mjs，复用 app 镜像、挂载 Docker socket），
- * 由它在部署目录执行 install.sh（备份 → 拉取 app 镜像 → 重建 → 健康检查）。
- * 更新期间 app 会被重建而短暂不可用；输出由 updater 持续写入文件，app 恢复后继续读取。
+ * 后台「框架更新 / 回退」任务。
+ *
+ * app 不直接操作 Docker：调用 compose 内网的 updater 服务（scripts/updater-server.mjs）
+ * 在部署目录执行 install.sh，updater 把脚本的原始 stdout / stderr 逐字写入日志文件。
+ * 本模块把这段输出原样追加到任务运行记录（MaintenanceTaskRun），因此刷新页面或
+ * 应用重启后仍可在「任务历史」查看完整输出；运行状态由 updater 的退出码决定。
  */
 import { readFileSync } from 'node:fs'
 
+import { getPrisma } from '@/lib/prisma'
 import { recordOperationLog } from '@/lib/services/operation-log-service'
-import { getSetting, upsertSetting } from '@/lib/services/setting-service'
 
 const UPDATER_URL = process.env.UPDATER_URL ?? 'http://updater:8080'
 const SECRETS_DIR = process.env.SECRETS_DIRECTORY ?? '/run/secrets'
-const ACK_SETTING_KEY = 'updateResultAcknowledgedAt'
+const SYNC_CHUNK_LIMIT = 200_000
 
-export type UpdateRunState = {
+export const UPDATE_TASK_KEYS = {
+  upgrade: 'framework-update',
+  rollback: 'framework-rollback',
+} as const
+
+const TASK_NAMES = { [UPDATE_TASK_KEYS.upgrade]: '框架更新', [UPDATE_TASK_KEYS.rollback]: '框架回退' } as const
+
+export type UpdaterState = {
   id: string | null
   mode: 'upgrade' | 'rollback' | null
   startedAt: string | null
   finishedAt: string | null
   exitCode: number | null
   error: string | null
-  running: boolean
   log: string
   nextOffset: number
 }
+
+type RunStats = { updaterRunId?: string; offset?: number; targetTag?: string; fromVersion?: string }
 
 function readToken() {
   try {
@@ -48,70 +58,127 @@ async function callUpdater(path: string, init?: RequestInit) {
   })
   const data = (await response.json().catch(() => ({}))) as Record<string, unknown>
   if (!response.ok) throw new Error((data.error as string) || `updater responded ${response.status}`)
-  return data
+  return data as unknown as UpdaterState
 }
 
-/** 启动升级或回退；updater 正在运行时返回 running 状态而不重复启动。 */
-export async function startUpdate(mode: 'upgrade' | 'rollback'): Promise<UpdateRunState> {
-  try {
-    return normalize(await callUpdater('/run', { method: 'POST', body: JSON.stringify({ mode }) }))
-  } catch (error) {
-    if ((error as Error).message === 'conflict') return normalize(await callUpdater('/status'))
-    throw error
-  }
-}
-
-export async function getUpdateStatus(offset = 0): Promise<UpdateRunState> {
-  return normalize(await callUpdater(`/status?offset=${Math.max(0, Math.floor(offset))}`))
-}
-
-/** 服务重启后 app 重新启动时调用：updater 不在线（未启用 / 启动中）视为不可用。 */
-export async function isUpdaterReachable() {
-  if (!readToken()) return false
-  try {
-    await callUpdater('/status')
-    return true
-  } catch {
-    return false
-  }
-}
-
-function normalize(data: Record<string, unknown>): UpdateRunState {
-  const finishedAt = (data.finishedAt as string | null) ?? null
-  return {
-    id: (data.id as string | null) ?? null,
-    mode: (data.mode as 'upgrade' | 'rollback' | null) ?? null,
-    startedAt: (data.startedAt as string | null) ?? null,
-    finishedAt: finishedAt,
-    exitCode: (data.exitCode as number | null) ?? null,
-    error: (data.error as string | null) ?? null,
-    running: Boolean(data.id) && !finishedAt,
-    log: (data.log as string) ?? '',
-    nextOffset: Number(data.nextOffset ?? 0),
-  }
+export function isUpdateTaskKey(key: string) {
+  return key === UPDATE_TASK_KEYS.upgrade || key === UPDATE_TASK_KEYS.rollback
 }
 
 /**
- * 若 updater 报告的上一次运行已结束且尚未写入操作日志（以 finishedAt 去重），
- * 记录一条结果日志。app 在更新期间会重启，因此结果由重启后的首次状态查询补记。
+ * 启动更新 / 回退：创建运行记录并触发 updater。updater 已有运行中的任务时直接沿用其输出，
+ * 新建一条记录跟踪它（不会重复启动）。
  */
-export async function acknowledgeFinishedRun(state: UpdateRunState, actor: { id?: string | null; name?: string | null } | null) {
-  if (!state.finishedAt || !state.id) return
-  const acknowledged = String((await getSetting(ACK_SETTING_KEY).catch(() => null))?.value ?? '')
-  if (acknowledged === state.finishedAt) return
-  const ok = state.exitCode === 0
-  await recordOperationLog({
-    actor,
-    module: 'system',
-    action: state.mode === 'rollback' ? 'rollback' : 'upgrade',
-    targetType: 'deployment',
-    targetId: state.id,
-    summary: ok
-      ? `框架${state.mode === 'rollback' ? '回退' : '更新'}完成（updater 运行 ${state.id}）`
-      : `框架${state.mode === 'rollback' ? '回退' : '更新'}失败：退出码 ${state.exitCode}${state.error ? `，${state.error}` : ''}`,
-    result: ok ? 'SUCCESS' : 'FAILURE',
-    error: ok ? undefined : new Error(`exit code ${state.exitCode ?? 'unknown'}`),
-    metadata: { runId: state.id, mode: state.mode, startedAt: state.startedAt, finishedAt: state.finishedAt, exitCode: state.exitCode, logTail: state.log.slice(-1500) },
+export async function startUpdate(input: { mode: 'upgrade' | 'rollback'; targetTag: string | null; actor: { id?: string | null; name?: string | null } | null }) {
+  const taskKey = input.mode === 'rollback' ? UPDATE_TASK_KEYS.rollback : UPDATE_TASK_KEYS.upgrade
+  const version = String((await import('@/../package.json')).default.version)
+  const run = await getPrisma().maintenanceTaskRun.create({
+    data: {
+      taskKey,
+      taskName: TASK_NAMES[taskKey],
+      trigger: 'manual',
+      status: 'running',
+      appVersion: version,
+      actorId: input.actor?.id ?? null,
+      actorName: input.actor?.name ?? null,
+      logs: [],
+      stats: { targetTag: input.targetTag, fromVersion: version },
+    },
   })
-  await upsertSetting(ACK_SETTING_KEY, state.finishedAt).catch(() => undefined)
+
+  let state: UpdaterState
+  try {
+    state = await callUpdater('/run', { method: 'POST', body: JSON.stringify({ mode: input.mode }) })
+  } catch (error) {
+    await finishRun(run.id, 'failed', error instanceof Error ? error.message : String(error), String(error))
+    throw error
+  }
+
+  await recordOperationLog({
+    actor: input.actor,
+    module: 'system',
+    action: input.mode === 'rollback' ? 'rollback-start' : 'upgrade-start',
+    targetType: 'maintenance-run',
+    targetId: run.id,
+    summary: `启动${TASK_NAMES[taskKey]}（运行记录 ${run.id}，目标 ${input.targetTag ?? 'latest'}）`,
+    result: 'SUCCESS',
+    metadata: { runId: run.id, updaterRunId: state.id, targetTag: input.targetTag, runUrl: `/admin/tasks/runs/${run.id}` },
+  })
+
+  return { runId: run.id }
+}
+
+/** 把 updater 的增量输出原样追加到运行记录；运行结束时写最终状态与操作日志。 */
+export async function syncUpdateRun(runId: string) {
+  const prisma = getPrisma()
+  const run = await prisma.maintenanceTaskRun.findUnique({ where: { id: runId } })
+  if (!run || !isUpdateTaskKey(run.taskKey) || run.status !== 'running') return
+
+  const stats = (run.stats ?? {}) as RunStats
+  const logs = Array.isArray(run.logs) ? (run.logs as Array<Record<string, unknown>>) : []
+  let state: UpdaterState
+  try {
+    state = await callUpdater(`/status?offset=${Math.max(0, Math.floor(stats.offset ?? 0))}`)
+  } catch (error) {
+    // updater 暂不可达（应用重启中 / 未启用）：保持 running，下次访问再同步
+    return
+  }
+
+  const nextLogs = state.log
+    ? [...logs, { t: new Date().toISOString(), level: 'info', m: state.log.slice(0, SYNC_CHUNK_LIMIT) }]
+    : logs
+  const nextStats = { ...stats, updaterRunId: state.id ?? stats.updaterRunId, offset: state.nextOffset }
+
+  if (!state.finishedAt) {
+    await prisma.maintenanceTaskRun.update({ where: { id: runId }, data: { logs: nextLogs as never, logCount: nextLogs.length, stats: nextStats as never } })
+    return
+  }
+
+  await finishRun(runId, state.exitCode === 0 ? 'success' : 'failed', `exit code ${state.exitCode}`, state.error ?? undefined, nextLogs, nextStats)
+}
+
+async function finishRun(runId: string, status: 'success' | 'failed', summary: string, error: string | undefined, logs?: Array<Record<string, unknown>>, stats?: Record<string, unknown>) {
+  const prisma = getPrisma()
+  const run = await prisma.maintenanceTaskRun.findUnique({ where: { id: runId } })
+  if (!run || run.status !== 'running') return
+  await prisma.maintenanceTaskRun.update({
+    where: { id: runId },
+    data: {
+      status,
+      finishedAt: new Date(),
+      durationMs: Date.now() - run.startedAt.getTime(),
+      summary,
+      error: error ?? null,
+      logs: (logs ?? run.logs) as never,
+      logCount: (logs ?? (run.logs as unknown[])).length,
+      stats: (stats ?? run.stats) as never,
+    },
+  })
+  await recordOperationLog({
+    actor: { id: run.actorId, name: run.actorName, type: run.actorId ? 'admin' : 'system' },
+    module: 'system',
+    action: run.taskKey === UPDATE_TASK_KEYS.rollback ? 'rollback' : 'upgrade',
+    targetType: 'maintenance-run',
+    targetId: run.id,
+    summary: `${run.taskName}${status === 'success' ? '完成' : '失败'}：${summary}`,
+    result: status === 'success' ? 'SUCCESS' : 'FAILURE',
+    error: status === 'failed' ? new Error(error ?? summary) : undefined,
+    metadata: { runId: run.id, runUrl: `/admin/tasks/runs/${run.id}`, summary },
+  })
+}
+
+/** 列表 / 详情访问时调用：同步进行中的更新记录。 */
+export async function syncRunningUpdateRuns() {
+  const running = await getPrisma().maintenanceTaskRun.findMany({ where: { status: 'running', taskKey: { in: Object.values(UPDATE_TASK_KEYS) } }, select: { id: true } })
+  for (const run of running) await syncUpdateRun(run.id)
+}
+
+/** 供更新弹窗轮询：返回运行记录的原始输出（已同步部分）。 */
+export async function getUpdateRunLog(runId: string, offset: number) {
+  await syncUpdateRun(runId)
+  const run = await getPrisma().maintenanceTaskRun.findUnique({ where: { id: runId } })
+  if (!run) return null
+  const logs = (Array.isArray(run.logs) ? run.logs : []) as Array<{ m?: string }>
+  const text = logs.map((entry) => entry.m ?? '').join('')
+  return { status: run.status, finishedAt: run.finishedAt, exitSummary: run.summary, text: text.slice(offset), nextOffset: text.length }
 }

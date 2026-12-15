@@ -7,6 +7,7 @@ import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { TaskRunRefresher } from '@/components/admin/task-run-refresher'
 import { formatDateTime } from '@/lib/format'
 import { getRun } from '@/lib/maintenance/service'
+import { isUpdateTaskKey } from '@/lib/services/update-service'
 export const metadata: Metadata = { title: '任务运行详情' }
 
 export const dynamic = 'force-dynamic'
@@ -86,6 +87,9 @@ export default async function AdminTaskRunPage({ params }: { params: Promise<{ i
             {Object.entries(levelStyles).map(([level]) => <span key={level} className={levelStyles[level]}>{level}</span>)}
           </div>
         </div>
+        {isUpdateTaskKey(run.taskKey) ? (
+          <pre className="max-h-[70vh] overflow-auto whitespace-pre-wrap break-all p-5 font-mono text-xs leading-5 text-neutral-800 dark:text-neutral-200">{run.logs.map((entry) => entry.m).join('') || '暂无输出。'}</pre>
+        ) : (
         <div className="max-h-[70vh] overflow-auto font-mono text-xs leading-6">
           {run.logs.length === 0 && <p className="p-5 text-neutral-500">暂无输出。</p>}
           {run.logs.map((entry, index) => (
@@ -99,6 +103,7 @@ export default async function AdminTaskRunPage({ params }: { params: Promise<{ i
             </div>
           ))}
         </div>
+        )}
       </section>
     </div>
   )

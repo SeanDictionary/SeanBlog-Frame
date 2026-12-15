@@ -1,8 +1,9 @@
 import { notFound } from '@/lib/api/errors'
 import { getPrisma } from '@/lib/prisma'
 import packageJson from '@/../package.json'
-import { maintenanceTasks } from './registry'
+import { frameworkUpdateTasks, maintenanceTasks } from './registry'
 import { getRunningRunId, isTaskRunning, markInterruptedRuns } from './runner'
+import { syncRunningUpdateRuns } from '@/lib/services/update-service'
 import type { TaskDefinition, TaskLogEntry, TaskRunRecord, TaskRunStatus } from './types'
 
 const STATUS_VALUES: TaskRunStatus[] = ['running', 'success', 'failed', 'interrupted']
@@ -37,7 +38,7 @@ export async function listTasks(): Promise<TaskListItem[]> {
   await markInterruptedRuns()
   const prisma = getPrisma()
 
-  return Promise.all(maintenanceTasks.map(async (task): Promise<TaskListItem> => {
+  return Promise.all([...maintenanceTasks, ...frameworkUpdateTasks.map((task) => ({ ...task, run: async () => ({ summary: '' }) }))].map(async (task): Promise<TaskListItem> => {
     const last = await prisma.maintenanceTaskRun.findFirst({ where: { taskKey: task.key }, orderBy: { startedAt: 'desc' }, omit: { logs: true } })
     const lastRun = last ? toRunRecord(last) : null
     // 升级任务：没有任何一次成功运行的 appVersion ≥ sinceVersion 时提示需要运行
@@ -56,6 +57,7 @@ export async function listTasks(): Promise<TaskListItem[]> {
 
 export async function listRuns(input: { page: number; pageSize: number; taskKey?: string; status?: TaskRunStatus }) {
   await markInterruptedRuns()
+  await syncRunningUpdateRuns().catch(() => undefined)
   const where = {
     ...(input.taskKey ? { taskKey: input.taskKey } : {}),
     ...(input.status ? { status: input.status } : {}),
@@ -74,6 +76,7 @@ export async function listRuns(input: { page: number; pageSize: number; taskKey?
 
 export async function getRun(id: string) {
   await markInterruptedRuns()
+  await syncRunningUpdateRuns().catch(() => undefined)
   const run = await getPrisma().maintenanceTaskRun.findUnique({ where: { id } })
   if (!run) throw notFound('Task run not found.')
   const logs = Array.isArray(run.logs) ? (run.logs as TaskLogEntry[]) : []
