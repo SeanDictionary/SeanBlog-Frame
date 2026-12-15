@@ -202,3 +202,11 @@ src/
 ### 7.4 AI 功能
 
 AI 写作辅助（摘要生成、草稿扩写、标题优化）计划在 Phase 4 接入。届时在服务层新增 `aiService`，负责调用外部 API，不与核心数据库逻辑耦合。
+
+## 8. 部署与升级流程
+
+- **镜像**：CI 在 `v*.*.*` 标签时构建多阶段镜像（`Dockerfile`）推到 GHCR，同时更新 `latest`。compose 中 `app` / `secrets` 的镜像标签由 `.env` 的 `IMAGE_TAG` 决定（缺省 `latest`），因此同一份 compose 可以运行任意已发布版本。
+- **首次安装 / 升级 / 回退**：统一由 `install.sh` 完成（`--check` 预检、`ROLLBACK=1` 回退）。升级顺序：同步 compose → 备份（`pg_dump` + `content` / `uploads` / `themes` 卷）→ 记录当前标签到 `.seanblog/previous-tag` → 只拉取并重建 `app`（`SERVICES` 可指定同时更新数据库镜像）→ 等待 `/api/health` → 提示待运行的升级任务 → 写 `.seanblog/upgrade.log`。
+- **容器启动**（`scripts/start-production.sh`）：读取密钥卷 → 首次复制默认主题 → `prisma migrate deploy` → 初始化管理员 / 示例内容 → 启动服务。迁移失败时不退出（避免崩溃循环），而是带 `SB_MIGRATION_FAILED=1` 以**维护模式**启动：`src/proxy.ts` 对所有请求返回 503，`/api/health` 报告 `migration-failed`，升级脚本据此提示回退。
+- **升级后的数据处理**：版本相关的内容迁移以「任务」形式登记在 `src/lib/maintenance/registry.ts`，由管理员在后台运行，运行记录见 `MaintenanceTaskRun`；`/api/health.pendingTasks` 给出待运行数量。
+- **数据**：五个命名卷（数据库、密钥、文章、主题、上传）。备份与恢复命令见 README「数据持久化与备份」。

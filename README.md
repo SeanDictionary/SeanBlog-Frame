@@ -106,15 +106,31 @@ docker compose up -d        # 首次会拉取镜像、生成密钥、建表、�
 重跑安装脚本即可升级（自动同步最新 `docker-compose.yml`、拉取最新镜像并重启）：
 
 ```bash
-bash install.sh
+bash install.sh            # 升级到最新版
+bash install.sh --check    # 只检查：当前版本 / 目标标签 / 将更新的服务 / 数据库镜像是否有更新
+IMAGE_TAG=0.7.8 bash install.sh   # 安装或切换到指定版本
+ROLLBACK=1 bash install.sh        # 回退到上一次升级前的版本
+SERVICES="app db" bash install.sh # 同时更新数据库镜像（默认只更新 app）
 ```
 
-> ⚠️ **不要只用 `docker compose pull && up -d` 升级**。它只换镜像、不会更新 `docker-compose.yml`；新版本若新增了卷/服务（如 `seanblog_uploads`）将不会生效，导致数据不持久或功能异常。`install.sh` 会在本地 compose 与仓库不一致时备份并更新为最新版。若必须手动升级，请先重新下载 compose：
+每次升级脚本会依次：
+
+1. 同步最新 `docker-compose.yml`（本地有改动先备份）
+2. **备份**：`pg_dump` 导出数据库，并打包 `content` / `uploads` / `themes` 三个卷到 `./backups/<时间戳>/`（默认保留最近 5 份，`KEEP_BACKUPS` 可调）。备份不完整时中止升级（`FORCE=1` 可跳过）
+3. 记录当前镜像标签到 `.seanblog/previous-tag`，把目标标签写入 `.env` 的 `IMAGE_TAG`
+4. 只拉取并重建 **app** 容器（数据库容器不动；需要给 PostgreSQL 打补丁时用 `SERVICES="app db"`）
+5. 等待 `/api/health` 就绪，打印版本变化、耗时，以及后台待运行的升级任务数；在 `.seanblog/upgrade.log` 留一条记录
+
+若新版本的数据库迁移失败，应用会以**维护模式**启动（前台返回 503 提示页，不会用错误的表结构对外服务），脚本会提示执行 `ROLLBACK=1 bash install.sh` 回退。
+
+> ⚠️ **不要只用 `docker compose pull && up -d` 升级**。它不会更新 `docker-compose.yml`、不做备份、会重建数据库容器，也无法回退。若必须手动升级，请先重新下载 compose 并自行备份：
 >
 > ```bash
 > curl -fsSL https://raw.githubusercontent.com/SeanDictionary/SeanBlog-Frame/main/docker-compose.yml -o docker-compose.yml
-> docker compose pull && docker compose up -d   # migrate deploy 自动应用新迁移
+> docker compose pull app && docker compose up -d app   # migrate deploy 自动应用新迁移
 > ```
+
+镜像标签由 `.env` 中的 `IMAGE_TAG` 控制（缺省 `latest`），compose 启动时读取；`install.sh` 会维护它，手动 `docker compose up -d` 也会沿用同一版本。
 
 命名卷保留所有数据，重建容器不丢失（数据库、文章、主题、密钥、上传媒体、后台设置）。**生产库切勿 `migrate reset`。**
 
@@ -181,15 +197,21 @@ docker compose exec app node scripts/reset-admin-password.mjs
 
 命名卷：`seanblog_pgdata`（数据库）、`seanblog_secrets`（密钥）、`seanblog_content`（文章 Markdown）、`seanblog_themes`（主题包）、`seanblog_uploads`（用户上传媒体与文章导入附件）。
 
+`bash install.sh` 每次升级前自动备份到 `./backups/<时间戳>/`：`db.sql.gz`（数据库）、`content.tgz`、`uploads.tgz`、`themes.tgz`、`meta.txt`（升级前后版本）。手动备份 / 恢复：
+
 ```bash
 # 备份数据库
-docker compose exec db pg_dump -U postgres seanblog_frame > backup-$(date +%F).sql
+docker compose exec db pg_dump -U postgres seanblog_frame | gzip > backup-$(date +%F).sql.gz
 
-# 恢复
-cat backup.sql | docker compose exec -T db psql -U postgres seanblog_frame
+# 恢复数据库（会覆盖现有数据，先停掉 app）
+docker compose stop app
+gunzip -c backups/<时间戳>/db.sql.gz | docker compose exec -T db psql -U postgres seanblog_frame
+docker compose start app
 
-# 备份内容、主题与上传媒体
-docker run --rm -v seanblog_content:/c -v seanblog_uploads:/u -v "$PWD":/b alpine tar czf /b/content-$(date +%F).tgz -C /c . && docker run --rm -v seanblog_uploads:/u -v "$PWD":/b alpine tar czf /b/uploads-$(date +%F).tgz -C /u .
+# 恢复内容 / 上传 / 主题卷（以 content 为例）
+docker compose stop app
+docker run --rm -v seanblog_content:/c -v "$PWD/backups/<时间戳>":/b alpine sh -c 'cd /c && tar xzf /b/content.tgz'
+docker compose start app
 ```
 
 ### 运维
@@ -198,7 +220,12 @@ docker run --rm -v seanblog_content:/c -v seanblog_uploads:/u -v "$PWD":/b alpin
 docker compose logs -f app            # 实时日志
 docker compose restart app            # 重启应用（不动数据库）
 docker compose ps                      # 查看健康状态（app 有 /api/health 探活）
+bash install.sh --check                # 检查是否有新版本、数据库镜像是否待更新
+ROLLBACK=1 bash install.sh             # 回退到上一次升级前的版本
+cat .seanblog/upgrade.log              # 升级历史（时间 / 模式 / 前后标签 / 结果 / 耗时）
 ```
+
+`/api/health` 返回 `{ status, version, pendingTasks }`：`status` 为 `ok` 或 `migration-failed`（迁移失败、维护模式），`pendingTasks` 是升级后尚未运行的内容迁移任务数，后台「任务」页可执行。
 
 操作日志保留期可在后台设置（默认 365 天），定期清理（建议外部 cron 每日）：
 

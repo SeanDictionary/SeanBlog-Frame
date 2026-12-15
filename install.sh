@@ -1,27 +1,51 @@
 #!/usr/bin/env bash
-# SeanBlog Frame 一键安装 / 升级脚本。
+# SeanBlog Frame 一键安装 / 升级 / 回退脚本。
 #
 # 用法（任意空目录执行即可）：
 #   curl -fsSL https://raw.githubusercontent.com/SeanDictionary/SeanBlog-Frame/main/install.sh | bash
 # 或本地：
-#   bash install.sh
+#   bash install.sh                 # 安装或升级到最新版（只更新 app，数据库容器不动）
+#   bash install.sh --check         # 只检查：当前版本、目标版本、将更新的服务，不做任何改动
+#   IMAGE_TAG=0.7.8 bash install.sh # 安装/切换到指定版本
+#   SERVICES="app db" bash install.sh # 同时更新数据库镜像（默认只更新 app）
+#   ROLLBACK=1 bash install.sh      # 回退到上一次升级前的版本
 # 自定义对外端口（默认 3000，仅改宿主机映射，容器内固定 3000）：
 #   APP_PORT=8080 bash install.sh
 #
 # 行为：
 #   - 检查 docker / docker compose / curl
-#   - 当前目录无 docker-compose.yml 时自动从仓库下载
-#   - 拉取最新镜像并启动（幂等：已部署时等同升级）
-#   - 等待 /api/health 就绪后，从启动日志抓取并打印首次管理员密码
-#   - 已部署（管理员已存在）时提示重置命令，不打印密码
+#   - 当前目录无 docker-compose.yml 时自动从仓库下载；有则同步为最新版（本地改动会先备份）
+#   - 升级前自动备份：数据库（pg_dump）与 content / uploads / themes 三个卷，保存在
+#     ./backups/<时间戳>/，默认保留最近 5 份（KEEP_BACKUPS 可调）
+#   - 拉取指定服务（默认 app）的镜像并重建，记录升级前的镜像标签，用于回退
+#   - 等待 /api/health 就绪；数据库迁移失败时应用以维护模式启动，脚本会提示回退命令
+#   - 打印版本变化、是否真的拉到新镜像、待运行的升级任务数、首次安装的管理员密码提示
+#   - 每次升级在 .seanblog/upgrade.log 留一行记录
 
 set -euo pipefail
 
 REPO="SeanDictionary/SeanBlog-Frame"
 RAW="https://raw.githubusercontent.com/$REPO/main"
 COMPOSE_FILE="docker-compose.yml"
+ENV_FILE=".env"
 HEALTH_URL="http://127.0.0.1:${APP_PORT:-3000}/api/health"
 HEALTH_TIMEOUT=180   # 等待应用就绪的最长秒数
+SERVICES="${SERVICES:-app}"          # 本次要更新的服务；首次安装自动改为全部
+KEEP_BACKUPS="${KEEP_BACKUPS:-5}"    # 备份保留份数
+STATE_DIR=".seanblog"
+PREV_TAG_FILE="$STATE_DIR/previous-tag"
+UPGRADE_LOG="$STATE_DIR/upgrade.log"
+BACKUP_ROOT="backups"
+CHECK_ONLY=0
+ROLLBACK=0
+for arg in "$@"; do
+  case "$arg" in
+    --check|-n) CHECK_ONLY=1 ;;
+    --rollback) ROLLBACK=1 ;;
+    -h|--help) sed -n '2,24p' "$0"; exit 0 ;;
+    *) die "未知参数：$arg（可用：--check、--rollback）" ;;
+  esac
+done
 
 c_bold=$'\033[1m'; c_green=$'\033[32m'; c_yellow=$'\033[33m'; c_red=$'\033[31m'; c_reset=$'\033[0m'
 [ -t 1 ] || { c_bold=''; c_green=''; c_yellow=''; c_red=''; c_reset=''; }
@@ -30,10 +54,31 @@ log() { printf '%s==>%s %s\n' "$c_bold" "$c_reset" "$*"; }
 warn() { printf '%s!!%s %s\n' "$c_yellow" "$c_reset" "$*"; }
 die() { printf '%s!!%s %s\n' "$c_red" "$c_reset" "$*" >&2; exit 1; }
 
-# 从运行中的应用 /api/health 读取版本号（package.json.version，打包进镜像）。
-# 纯 sed 提取，不依赖 jq/python；应用未就绪或旧版 health 无 version 字段时返回空。
 health_version() {
   curl -sf "$HEALTH_URL" 2>/dev/null | sed -n 's/.*"version":"\([^"]*\)".*/\1/p' | head -1
+}
+health_field() {
+  curl -s "$HEALTH_URL" 2>/dev/null | sed -n "s/.*\"$1\":\([^,}]*\).*/\1/p" | head -1
+}
+current_tag() {
+  [ -f "$ENV_FILE" ] || { echo latest; return; }
+  local tag
+  tag=$(sed -n 's/^IMAGE_TAG=//p' "$ENV_FILE" 2>/dev/null | tail -1 | tr -d '"' | tr -d "'" | tr -d '\r')
+  echo "${tag:-latest}"
+}
+write_tag() {
+  local tag="$1"
+  mkdir -p "$STATE_DIR"
+  touch "$ENV_FILE"
+  if grep -q '^IMAGE_TAG=' "$ENV_FILE"; then
+    sed -i.bak "s/^IMAGE_TAG=.*/IMAGE_TAG=$tag/" "$ENV_FILE" && rm -f "$ENV_FILE.bak"
+  else
+    printf '\n# 由 install.sh 维护：当前运行的镜像版本，用于回退\nIMAGE_TAG=%s\n' "$tag" >> "$ENV_FILE"
+  fi
+}
+append_upgrade_log() {
+  mkdir -p "$STATE_DIR"
+  printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$1" "$2" "$3" "$4" "$5" >> "$UPGRADE_LOG"
 }
 
 # --- 1. 依赖检查 ---
@@ -71,55 +116,154 @@ ensure_compose() {
 }
 ensure_compose
 
-# --- 3. 拉取镜像并启动 ---
-# 先记录当前运行版本（升级前的旧版本）；首次安装或应用未就绪时为空。
+# --- 3. 判断安装 / 升级 / 回退，确定目标版本 ---
 old_version="$(health_version || true)"
+first_install=0
+if [ -z "$old_version" ] && ! docker compose ps --status running --services 2>/dev/null | grep -qx app; then
+  first_install=1
+fi
 
-log "拉取镜像并启动（首次部署会下载镜像，耗时较长）"
+prev_tag="$(cat "$PREV_TAG_FILE" 2>/dev/null || true)"
+cur_tag="$(current_tag)"
+if [ "$ROLLBACK" -eq 1 ]; then
+  [ -n "$prev_tag" ] || die "没有可回退的版本记录（$PREV_TAG_FILE 不存在）。可手动指定：IMAGE_TAG=<版本> bash install.sh"
+  target_tag="$prev_tag"
+  [ -n "${IMAGE_TAG:-}" ] && target_tag="$IMAGE_TAG"
+  if [ "$first_install" -eq 1 ]; then die "当前未安装，无需回退。"; fi
+elif [ -n "${IMAGE_TAG:-}" ]; then
+  target_tag="$IMAGE_TAG"
+else
+  target_tag="latest"
+fi
+
+services="$SERVICES"
+[ "$first_install" -eq 1 ] && services="app db secrets"
+
+echo ""
+log "模式：$([ "$ROLLBACK" -eq 1 ] && echo 回退 || ([ "$first_install" -eq 1 ] && echo 首次安装 || echo 升级))"
+printf '  当前运行版本：%s\n' "${old_version:-未运行}"
+printf '  当前镜像标签：%s\n' "$cur_tag"
+printf '  目标镜像标签：%s\n' "$target_tag"
+printf '  将更新的服务：%s\n' "$services"
+if [ "$ROLLBACK" -eq 0 ] && [ "$first_install" -eq 0 ] && [ "$target_tag" = "$cur_tag" ] && [ "$target_tag" != "latest" ]; then
+  warn "目标标签与当前标签相同（$target_tag）：只会重新拉取该标签的镜像，通常不会变化。"
+fi
+
+# 数据库镜像是否会在本次更新中变化（仅在包含 db 时提示）
+if printf '%s' "$services" | grep -qw db && [ "$first_install" -eq 0 ]; then
+  db_local=$(docker image inspect --format '{{index .RepoDigests 0}}' postgres:16-alpine 2>/dev/null || true)
+  db_remote=$(docker manifest inspect postgres:16-alpine 2>/dev/null | sed -n 's/.*"digest": *"\(sha256:[a-f0-9]*\)".*/\1/p' | head -1 || true)
+  if [ -n "$db_local" ] && [ -n "$db_remote" ]; then
+    case "$db_local" in *"$db_remote") printf '  数据库镜像：%s已是最新%s\n' "$c_green" "$c_reset" ;; *) printf '  数据库镜像：%s有新版本，本次将重建数据库容器（数据在卷中不受影响）%s\n' "$c_yellow" "$c_reset" ;; esac
+  fi
+fi
+echo ""
+
+if [ "$CHECK_ONLY" -eq 1 ]; then
+  log "检查模式：未做任何改动。去掉 --check 执行。"
+  exit 0
+fi
+
+# --- 4. 升级前备份（回退与首次安装不需要）---
+if [ "$ROLLBACK" -eq 0 ] && [ "$first_install" -eq 0 ]; then
+  stamp="$(date +%Y%m%d-%H%M%S)"
+  backup_dir="$BACKUP_ROOT/$stamp"
+  mkdir -p "$backup_dir"
+  log "备份到 $backup_dir（数据库 + content / uploads / themes 卷）"
+  backup_failed=0
+  if docker compose exec -T db pg_dump -U postgres seanblog_frame | gzip > "$backup_dir/db.sql.gz"; then
+    printf '  数据库：%s\n' "$(du -h "$backup_dir/db.sql.gz" | cut -f1)"
+  else
+    warn "数据库导出失败"; backup_failed=1
+  fi
+  for vol in content uploads themes; do
+    volume=$(docker volume ls --filter "name=seanblog_${vol}$" -q | head -1)
+    if [ -z "$volume" ]; then warn "未找到卷 seanblog_${vol}，跳过"; continue; fi
+    if docker run --rm -v "$volume":/data:ro -v "$PWD/$backup_dir":/out alpine tar czf "/out/${vol}.tgz" -C /data . >/dev/null 2>&1; then
+      printf '  %-8s：%s\n' "$vol" "$(du -h "$backup_dir/${vol}.tgz" | cut -f1)"
+    else
+      warn "卷 $vol 备份失败"; backup_failed=1
+    fi
+  done
+  { printf 'date=%s\nfrom_version=%s\nfrom_tag=%s\nto_tag=%s\n' "$stamp" "${old_version:-}" "$cur_tag" "$target_tag"; } > "$backup_dir/meta.txt"
+  if [ "$backup_failed" -ne 0 ] && [ "${FORCE:-0}" != "1" ]; then
+    die "备份未完整，已中止升级。排查后重试，或 FORCE=1 bash install.sh 跳过备份。"
+  fi
+  # 只保留最近 N 份
+  ls -1dt "$BACKUP_ROOT"/*/ 2>/dev/null | tail -n +"$((KEEP_BACKUPS + 1))" | while read -r old; do rm -rf "$old"; done
+fi
+
+# --- 5. 记录升级前标签（用于回退）---
+if [ "$ROLLBACK" -eq 0 ] && [ "$first_install" -eq 0 ]; then
+  mkdir -p "$STATE_DIR"
+  echo "$cur_tag" > "$PREV_TAG_FILE"
+fi
+write_tag "$target_tag"
+
+# --- 6. 拉取镜像并启动 ---
 pull_ok=0
-if docker compose pull; then
+log "拉取镜像并启动（首次部署会下载镜像，耗时较长）"
+if docker compose pull $services; then
   pull_ok=1
 else
+  if [ "$ROLLBACK" -eq 1 ]; then
+    die "回退失败：无法拉取镜像 $target_tag。可检查网络后重试，或 IMAGE_TAG=<其他版本> bash install.sh --rollback"
+  fi
   warn "拉取镜像失败（可能离线或网络受限），尝试用本地已有镜像启动"
 fi
-docker compose up -d
+start_started=$(date +%s)
+docker compose up -d $services
 
-# --- 4. 等待应用就绪 ---
+# --- 7. 等待应用就绪 ---
 log "等待应用就绪（最长 ${HEALTH_TIMEOUT}s）"
 elapsed=0
 ready=0
+health_body=""
 while [ "$elapsed" -lt "$HEALTH_TIMEOUT" ]; do
-  if curl -sf "$HEALTH_URL" -o /dev/null 2>&1; then ready=1; break; fi
+  health_body="$(curl -s "$HEALTH_URL" 2>/dev/null || true)"
+  if printf '%s' "$health_body" | grep -q '"status":"ok"'; then ready=1; break; fi
+  if printf '%s' "$health_body" | grep -q 'migration-failed'; then break; fi
   sleep 1
   elapsed=$((elapsed + 1))
   [ $((elapsed % 10)) -eq 0 ] && printf '  已等待 %ss...\n' "$elapsed"
 done
+new_version="$(health_version || true)"
+duration=$(( $(date +%s) - start_started ))
+
 if [ "$ready" -ne 1 ]; then
-  die "应用未在时限内就绪。查看日志：docker compose logs app"
+  if printf '%s' "$health_body" | grep -q 'migration-failed'; then
+    warn "数据库迁移失败，应用已进入维护模式（前台返回 503）。"
+    printf '  查看原因：docker compose logs app\n'
+    [ -n "$prev_tag" ] && printf '  回退到上一版本：%sROLLBACK=1 bash install.sh%s\n' "$c_bold" "$c_reset"
+  else
+    warn "应用未在 ${HEALTH_TIMEOUT}s 内就绪。查看日志：docker compose logs app"
+    [ -n "$prev_tag" ] && printf '  如需回退：%sROLLBACK=1 bash install.sh%s\n' "$c_bold" "$c_reset"
+  fi
+  append_upgrade_log "$([ "$ROLLBACK" -eq 1 ] && echo rollback || echo upgrade)" "$cur_tag" "$target_tag" "FAILED" "${duration}s"
+  exit 1
 fi
 
-new_version="$(health_version || true)"
+pending_tasks="$(printf '%s' "$health_body" | sed -n 's/.*"pendingTasks":\([0-9]*\).*/\1/p' | head -1)"
+append_upgrade_log "$([ "$ROLLBACK" -eq 1 ] && echo rollback || ([ "$first_install" -eq 1 ] && echo install || echo upgrade))" "$cur_tag" "$target_tag" "OK" "${duration}s"
 
-# --- 5. 抓取并打印首次管理员密码 ---
-# initialize-admin 仅在首次创建管理员时把密码打到 app 容器 stdout；之后不再输出。
+# --- 8. 抓取并打印首次管理员密码 ---
 pw=$(docker compose logs app 2>/dev/null | grep -E 'Password:' | tail -1 | awk '{print $NF}' || true)
 
 echo ""
-# 镜像更新状态行：明确告知本次是否真的拉到新镜像，避免 pull 失败回退旧镜像时
-# 用户误以为升级成功。
 if [ "$pull_ok" -eq 1 ]; then
-  printf '%s==> 镜像已更新到最新%s\n' "$c_green" "$c_reset"
+  printf '%s==> 镜像已更新到 %s%s\n' "$c_green" "$target_tag" "$c_reset"
+elif [ "$first_install" -eq 1 ]; then
+  printf '%s==> 已用本地镜像启动%s\n' "$c_yellow" "$c_reset"
 else
   printf '%s!! 镜像拉取失败，本次升级未生效，仍运行旧镜像%s\n' "$c_red" "$c_reset"
 fi
 printf '\n'
 printf '%s================== SeanBlog Frame ==================%s\n' "$c_green" "$c_reset"
-# 版本行：升级 A→B / 首次安装 B / 重跑同版 / 旧版 health 无 version 字段时省略
 if [ -n "$new_version" ]; then
   if [ -z "$old_version" ]; then
     printf '版本    ：%s首次安装 v%s%s\n' "$c_bold" "$new_version" "$c_reset"
   elif [ "$old_version" != "$new_version" ]; then
-    printf '版本    ：%s已升级 v%s → v%s%s\n' "$c_bold" "$old_version" "$new_version" "$c_reset"
+    printf '版本    ：%s%s v%s → v%s%s\n' "$c_bold" "$([ "$ROLLBACK" -eq 1 ] && echo 已回退 || echo 已升级)" "$old_version" "$new_version" "$c_reset"
   else
     printf '版本    ：%s已运行 v%s（未变化）%s\n' "$c_bold" "$new_version" "$c_reset"
   fi
@@ -132,6 +276,10 @@ else
   printf '管理员账号已存在（首次安装时已输出密码，无法再次查看）。\n'
   printf '  如需重置：docker compose exec app node scripts/reset-admin-password.mjs\n'
 fi
+if [ "$ROLLBACK" -eq 0 ] && [ -n "$pending_tasks" ] && [ "$pending_tasks" != "0" ]; then
+  printf '\n'
+  printf '%s升级任务：%s后台有 %s 个内容迁移任务待运行，请登录后台 →「任务」逐个运行。%s\n' "$c_yellow" "$c_reset" "$pending_tasks" "$c_reset"
+fi
 printf '\n'
 printf '后台地址：http://localhost:${APP_PORT:-3000}/admin （本机）\n'
 printf '          http://<服务器IP>:${APP_PORT:-3000}/admin （远程）\n'
@@ -140,12 +288,16 @@ printf '下一步：登录后台「站点信息」设置真实域名（如 https
 printf '\n'
 printf '常用命令：\n'
 printf '  实时日志：docker compose logs -f app\n'
-printf '  升级    ：bash install.sh   （或 docker compose pull && docker compose up -d）\n'
-if [ "$pull_ok" -ne 1 ]; then
+printf '  升级    ：bash install.sh（只更新应用；SERVICES="app db" 可同时更新数据库镜像）\n'
+printf '  检查    ：bash install.sh --check（不改动任何东西）\n'
+printf '  回退    ：ROLLBACK=1 bash install.sh（回到上一次升级前的版本）\n'
+printf '  备份    ：%s/（每次升级前自动备份，保留 %s 份）\n' "$BACKUP_ROOT" "$KEEP_BACKUPS"
+printf '  升级记录：%s\n' "$UPGRADE_LOG"
+if [ "$pull_ok" -ne 1 ] && [ "$first_install" -eq 0 ]; then
   printf '\n'
   printf '%s本次升级未生效：镜像拉取失败，仍运行旧镜像。建议：\n' "$c_red"
   printf '  - 多重试几次：bash install.sh\n'
   printf '  - 或给 docker 配置代理后重试\n'
-  printf '  - 当前运行版本：${new_version:-未知（旧版镜像无 version 字段）}%s\n' "$c_reset"
+  printf '  - 当前运行版本：${new_version:-未知}%s\n' "$c_reset"
 fi
 printf '%s====================================================%s\n' "$c_green" "$c_reset"

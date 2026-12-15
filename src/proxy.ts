@@ -7,6 +7,15 @@ import { getRedirectRules } from '@/lib/services/redirect-service'
 export default auth(async (request) => {
   const { pathname, search } = request.nextUrl
 
+  // 维护模式：启动脚本在数据库迁移失败时设置该标记，此时所有请求返回 503，
+  // 避免用不可信的数据库结构对外服务；/api/health 仍由应用返回 migration-failed。
+  if (process.env.SB_MIGRATION_FAILED && pathname !== '/api/health') {
+    return new Response(
+      '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="utf-8"><title>SeanBlog · 维护中</title></head><body style="font-family:system-ui;padding:3rem;max-width:40rem;margin:auto"><h1>站点正在维护</h1><p>数据库迁移失败，服务暂时不可用。请管理员查看 <code>docker compose logs app</code>，或执行 <code>ROLLBACK=1 bash install.sh</code> 回退到上一版本。</p></body></html>',
+      { status: 503, headers: { 'content-type': 'text/html; charset=utf-8', 'retry-after': '300', 'cache-control': 'no-store' } },
+    )
+  }
+
   // 后台路径：要求登录，并统一打上 noindex。
   if (pathname === '/admin' || pathname.startsWith('/admin/')) {
     if (!request.auth?.user?.id) {

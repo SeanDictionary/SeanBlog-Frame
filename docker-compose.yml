@@ -5,6 +5,8 @@
 #
 # 用法（服务同时声明 image 与 build，由命令决定拉镜像还是本地构建）：
 #   正式部署（拉镜像，推荐）  docker compose up -d
+#   镜像版本由 .env 中的 IMAGE_TAG 指定（缺省 latest）；install.sh 升级时记录上一个版本，
+#   支持 ROLLBACK=1 bash install.sh 回退。
 #   升级                      docker compose pull && docker compose up -d
 #   从源码构建（改了代码/离线）docker compose up -d --build
 #
@@ -13,7 +15,7 @@
 
 services:
   secrets:
-    image: ghcr.io/seandictionary/seanblog-frame:latest
+    image: ghcr.io/seandictionary/seanblog-frame:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: Dockerfile
@@ -24,7 +26,7 @@ services:
       - seanblog_secrets:/run/secrets
 
   app:
-    image: ghcr.io/seandictionary/seanblog-frame:latest
+    image: ghcr.io/seandictionary/seanblog-frame:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: Dockerfile
