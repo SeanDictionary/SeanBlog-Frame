@@ -69,6 +69,30 @@
 - 避免重复代码，提取公共逻辑和组件
 - 涉及到 ui/ux 设计部分，请遵循现代设计原则，确保界面美观、易用。可以使用 `ui-ux-pro-max`, `web-design-guidelines`, `frontend-design`, `vercel-react-view-transitions` 等相关 skill，并且搭配 `chrome-devtools`, `playwright` 这两个浏览器自动化 mcp 工具
 
+## 组件复用约束（后台 UI）
+
+后台界面已经抽出一套公共组件，**开发新功能或修改现有页面时必须优先复用，禁止再手写同类组件或复制样式字符串**。新增可复用组件前先确认 `src/components/ui/` 与 `src/components/common/` 中是否已有。
+
+| 需求 | 必须使用 | 禁止 |
+|---|---|---|
+| 弹窗 | `Dialog`（`@/components/ui/dialog`）：遮罩、Esc、焦点、标题 / 说明 / 内容 / 页脚 | 手写 `fixed inset-0` 弹窗 |
+| 确认框 | `ConfirmDialog` 组件或 `useConfirm()`（同一文件）；破坏性操作传 `danger`，重大操作传 `requireReconfirm` | `window.confirm` / `alert` / `prompt`（仅浏览器同步离开保护可用 `confirm`） |
+| 按钮 | `Button`（`@/components/ui/button`）：`variant` dark / outline / danger / danger-outline，`size` xs / sm / md；`type="submit"` 需显式传入 | 手写 `<button className="rounded-md bg-neutral-950 …">` 之类的样式串 |
+| 状态徽章 | `Badge` + `@/lib/status-labels` 中集中的文案 / 颜色映射 | 在各页面重复定义「待审核 / 已通过 …」映射 |
+| 页面头部 | `AdminPageHeader`（`@/components/ui/page-header`） | 复制「小字路径 + h1」结构 |
+| 筛选标签 | `FilterBar` / `FilterChip`（`@/components/ui/filter-bar`） | 复制 chip 链接样式 |
+| 表格 | `TableFrame` / `Table` / `THead` / `Th` / `Td` / `TableEmpty`（`@/components/ui/table`）；分页用 `Pagination` | 新增手写 `<table>` 与分页按钮 |
+| 开关 | `Switch`（`@/components/ui/switch`） | 原生 checkbox 充当开关 |
+| 操作反馈 | `useAdminToast()`：成功 / 失败统一 toast | 行内 `role="status"` 文字作为唯一反馈 |
+| 耗时 / 日期格式 | `@/lib/format`（`formatDurationMs` 等） | 组件内再写格式化函数 |
+| Markdown 渲染 | 服务端 `markdownToHtml` + `.article-content` 容器 | 用 `<pre>` 直接显示 Markdown 原文 |
+
+约定：
+- 公共组件只放与业务无关的 UI；带业务逻辑的组合（如评论状态徽章）放 `src/components/admin/` 并引用公共组件。
+- 需要新的公共组件时，先抽出至少两处重复实现再新增，并在 `docs/architecture.md`「后台 UI 组件」中登记。
+- 公共组件的视觉规范以现有实现为准（中性色、`rounded-md`、`text-sm`）；不要在业务页面覆盖 `Button` 的核心配色。
+- UI 改动后需在 `localhost:3000` 用浏览器实测弹窗的 Esc / 遮罩关闭与焦点、按钮禁用态、深色模式。
+
 ## 缓存目录（`.cache/`）
 
 `.cache/` 是本仓库的**本地工作 / 暂存目录**，已在 `.gitignore` 中忽略（`/.cache/` 与历史遗留的 `/cache/`），**不入库**。以下约束适用于 agent 与人工操作。

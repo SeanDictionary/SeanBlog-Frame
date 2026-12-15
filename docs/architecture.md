@@ -203,7 +203,24 @@ src/
 
 AI 写作辅助（摘要生成、草稿扩写、标题优化）计划在 Phase 4 接入。届时在服务层新增 `aiService`，负责调用外部 API，不与核心数据库逻辑耦合。
 
-## 8. 部署与升级流程
+## 8. 后台 UI 组件
+
+后台公共组件位于 `src/components/ui/`，业务组件位于 `src/components/admin/`，复用规则见根目录 `AGENTS.md`「组件复用约束」。
+
+| 组件 | 文件 | 说明 |
+|---|---|---|
+| `Dialog` / `ConfirmDialog` / `useConfirm` | `ui/dialog.tsx` | 统一弹窗与确认框（遮罩、Esc、焦点管理、二次确认） |
+| `Button` / `LinkButton` | `ui/button.tsx` | 统一按钮（dark / outline / danger / danger-outline；xs / sm / md） |
+| `Badge` | `ui/badge.tsx` | 状态徽章；文案与颜色映射集中在 `src/lib/status-labels.ts` |
+| `Switch` | `ui/switch.tsx` | 开关 |
+| `AdminPageHeader` | `ui/page-header.tsx` | 后台页面头部 |
+| `FilterBar` / `FilterChip` | `ui/filter-bar.tsx` | 列表筛选标签 |
+| `TableFrame` / `Table` / `THead` / `Th` / `Td` / `TableEmpty` | `ui/table.tsx` | 表格基础样式；分页用 `components/pagination.tsx` |
+| `Card` / `EmptyState` / `ExportCsvButton` | `ui/card.tsx`、`ui/empty-state.tsx` | 卡片、空状态、CSV 导出 |
+| `useAdminToast` | `admin/admin-toast-provider.tsx` | 全局操作反馈 |
+| `CommentStatusBadge`、`CommentItemBody`、`FieldStatsList` | `admin/*` | 带业务的可复用组合 |
+
+## 9. 部署与升级流程
 
 - **镜像**：CI 在 `v*.*.*` 标签时构建多阶段镜像（`Dockerfile`）推到 GHCR，同时更新 `latest`。compose 中 `app` / `secrets` 的镜像标签由 `.env` 的 `IMAGE_TAG` 决定（缺省 `latest`），因此同一份 compose 可以运行任意已发布版本。
 - **首次安装 / 升级 / 回退**：统一由 `install.sh` 完成（`--check` 预检、`ROLLBACK=1` 回退）。升级顺序：同步 compose → 备份（`pg_dump` + `content` / `uploads` / `themes` 卷）→ 记录当前标签到 `.seanblog/previous-tag` → 只拉取并重建 `app`（`SERVICES` 可指定同时更新数据库镜像）→ 等待 `/api/health` → 提示待运行的升级任务 → 写 `.seanblog/upgrade.log`。

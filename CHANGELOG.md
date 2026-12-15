@@ -10,6 +10,10 @@
 
 ## [Unreleased]
 
+### Changed
+
+- 后台 UI 统一化：抽出通用 `Dialog` / `ConfirmDialog` / `useConfirm`，替换全部手写弹窗（访问详情、字段统计、日志详情、主题导入 / 导出 / 在线更新、框架更新与回退确认）与 10 处 `window.confirm`；`Button` 组件全站使用；新增 `AdminPageHeader`、`FilterBar` / `FilterChip`、`Table` 系列与 `Pagination` 复用，替换 13 个页面头部、筛选标签与 4 处手写分页；状态徽章文案 / 颜色集中到 `src/lib/status-labels.ts`；评论表单设置、评论审核规则、分类标签管理的行内提示改为全局 toast。纯重构，无功能变化。
+
 ### Fixed
 
 - 更新弹窗在已是最新版本时内容为空：现显示「已是最新版本」与当前版本的更新说明；更新说明不再折叠，并用文章渲染管线（`markdownToHtml`）渲染 Markdown（标题、列表、表格、代码高亮），不再显示为纯文本。
