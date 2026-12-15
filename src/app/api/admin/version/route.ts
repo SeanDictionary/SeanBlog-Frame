@@ -48,7 +48,11 @@ async function fetchLatestRelease(): Promise<LatestRelease | null> {
     next: { revalidate: 0 },
   })
   if (res.status === 404) return null // 仓库尚无 release
-  if (!res.ok) throw new Error(`GitHub releases/latest responded ${res.status}`)
+  if (!res.ok) {
+    // 403 多为未授权调用的速率限制（60 次/小时/IP）；向上抛出，让前端显示“检查失败”而不是误报“已是最新”
+    const retryAfter = res.headers.get('x-ratelimit-reset')
+    throw new Error(`GitHub releases/latest responded ${res.status}${retryAfter ? ` (rate limit resets at ${new Date(Number(retryAfter) * 1000).toISOString()})` : ''}`)
+  }
   const data = (await res.json()) as { tag_name?: string; body?: string | null; html_url?: string; published_at?: string | null }
   const tag = typeof data.tag_name === 'string' && data.tag_name.trim() ? data.tag_name.trim() : null
   if (!tag) return null
@@ -57,10 +61,8 @@ async function fetchLatestRelease(): Promise<LatestRelease | null> {
 
 async function performCheck(): Promise<VersionCheckResult> {
   const current = String(packageJson.version)
-  const release = await fetchLatestRelease().catch((error) => {
-    console.error('[version] failed to fetch latest release:', error)
-    return null
-  })
+  // 查询失败直接抛出：由 handleApiError 返回 502，前端据此显示“检查失败”；失败结果不写入缓存
+  const release = await fetchLatestRelease()
   return {
     current,
     latest: release?.tag ?? null,
