@@ -76,6 +76,13 @@ export function formatDurationShort(seconds: number | null) {
   return parts.length ? parts.join('') : '0s'
 }
 
+/** 毫秒时长的紧凑表示：不足 1 秒显示 Nms，否则复用 formatDurationShort（如 2s、1m35s、2h）。 */
+export function formatDurationMs(ms: number | null) {
+  if (ms === null) return '-'
+  if (ms < 1000) return `${ms}ms`
+  return formatDurationShort(ms / 1000)
+}
+
 // Detail view: the full breakdown (e.g. 1 时 35 分 48 秒).
 export function formatDurationFull(seconds: number | null) {
   if (seconds === null) return '未采集'

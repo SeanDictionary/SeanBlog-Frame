@@ -1,5 +1,6 @@
 'use client'
 
+import { formatDurationMs } from '@/lib/format'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import type { Route } from 'next'
@@ -24,11 +25,6 @@ export type TaskItem = {
 
 const statusLabels: Record<string, string> = { running: '运行中', success: '成功', failed: '失败', interrupted: '中断' }
 const statusTones: Record<string, BadgeTone> = { running: 'blue', success: 'green', failed: 'red', interrupted: 'neutral' }
-
-function formatDuration(ms: number | null) {
-  if (ms === null) return '-'
-  return ms < 1000 ? `${ms} ms` : ms < 60_000 ? `${(ms / 1000).toFixed(1)} 秒` : `${Math.floor(ms / 60_000)} 分 ${Math.round((ms % 60_000) / 1000)} 秒`
-}
 
 export function TaskList({ tasks: initialTasks }: { tasks: TaskItem[] }) {
   const router = useRouter()
@@ -91,7 +87,7 @@ export function TaskList({ tasks: initialTasks }: { tasks: TaskItem[] }) {
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-neutral-600 dark:text-neutral-400">
                 <span>最近运行：{new Date(task.lastRun.startedAt).toLocaleString('zh-CN')}</span>
                 <Badge tone={statusTones[task.lastRun.status] ?? 'neutral'}>{statusLabels[task.lastRun.status] ?? task.lastRun.status}</Badge>
-                <span>耗时 {formatDuration(task.lastRun.durationMs)}</span>
+                <span>耗时 {formatDurationMs(task.lastRun.durationMs)}</span>
                 {task.lastRun.summary && <span className="max-w-xl truncate" title={task.lastRun.summary}>{task.lastRun.summary}</span>}
                 <Link href={`/admin/tasks/runs/${task.lastRun.id}` as Route} className="text-blue-600 hover:underline dark:text-blue-300">查看记录</Link>
               </div>

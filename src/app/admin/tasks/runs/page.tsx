@@ -4,7 +4,7 @@ import type { Route } from 'next'
 
 import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { Pagination } from '@/components/pagination'
-import { formatDateTime } from '@/lib/format'
+import { formatDateTime, formatDurationMs } from '@/lib/format'
 import { isTaskRunStatus, listRuns } from '@/lib/maintenance/service'
 import { maintenanceTasks } from '@/lib/maintenance/registry'
 export const metadata: Metadata = { title: '任务历史' }
@@ -13,11 +13,6 @@ export const dynamic = 'force-dynamic'
 
 const statusLabels = { running: '运行中', success: '成功', failed: '失败', interrupted: '中断' } as const
 const statusTones: Record<keyof typeof statusLabels, BadgeTone> = { running: 'blue', success: 'green', failed: 'red', interrupted: 'neutral' }
-
-function formatDuration(ms: number | null) {
-  if (ms === null) return '-'
-  return ms < 1000 ? `${ms} ms` : ms < 60_000 ? `${(ms / 1000).toFixed(1)} 秒` : `${Math.floor(ms / 60_000)} 分 ${Math.round((ms % 60_000) / 1000)} 秒`
-}
 
 type Props = { searchParams: Promise<Record<string, string | undefined>> }
 
@@ -79,7 +74,7 @@ export default async function AdminTaskRunsPage({ searchParams }: Props) {
               <tr key={run.id} className="align-top">
                 <td className="px-4 py-3 font-medium">{run.taskName}</td>
                 <td className="px-4 py-3 whitespace-nowrap text-neutral-600 dark:text-neutral-400">{formatDateTime(run.startedAt)}</td>
-                <td className="px-4 py-3 whitespace-nowrap text-neutral-600 dark:text-neutral-400">{formatDuration(run.durationMs)}</td>
+                <td className="px-4 py-3 whitespace-nowrap text-neutral-600 dark:text-neutral-400">{formatDurationMs(run.durationMs)}</td>
                 <td className="px-4 py-3"><Badge tone={statusTones[run.status]}>{statusLabels[run.status]}</Badge></td>
                 <td className="max-w-md px-4 py-3">
                   <p className="truncate text-neutral-700 dark:text-neutral-300" title={run.summary ?? ''}>{run.summary ?? '-'}</p>

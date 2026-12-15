@@ -5,7 +5,7 @@ import { notFound } from 'next/navigation'
 
 import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { TaskRunRefresher } from '@/components/admin/task-run-refresher'
-import { formatDateTime } from '@/lib/format'
+import { formatDateTime, formatDurationMs } from '@/lib/format'
 import { getRun } from '@/lib/maintenance/service'
 import { isUpdateTaskKey } from '@/lib/services/update-service'
 export const metadata: Metadata = { title: '任务运行详情' }
@@ -21,11 +21,6 @@ const levelStyles: Record<string, string> = {
   error: 'text-red-600 dark:text-red-400',
 }
 
-function formatDuration(ms: number | null) {
-  if (ms === null) return '进行中'
-  return ms < 1000 ? `${ms} ms` : ms < 60_000 ? `${(ms / 1000).toFixed(1)} 秒` : `${Math.floor(ms / 60_000)} 分 ${Math.round((ms % 60_000) / 1000)} 秒`
-}
-
 export default async function AdminTaskRunPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
   const run = await getRun(id).catch(() => null)
@@ -38,7 +33,7 @@ export default async function AdminTaskRunPage({ params }: { params: Promise<{ i
     { key: '状态', value: statusLabels[run.status] },
     { key: '开始时间', value: formatDateTime(run.startedAt) },
     { key: '结束时间', value: run.finishedAt ? formatDateTime(run.finishedAt) : '-' },
-    { key: '耗时', value: formatDuration(run.durationMs) },
+    { key: '耗时', value: formatDurationMs(run.durationMs) },
     { key: '触发方式', value: run.trigger === 'manual' ? '手动（后台）' : run.trigger },
     { key: '触发人', value: run.actorName ?? '系统' },
     { key: '框架版本', value: `v${run.appVersion}` },
