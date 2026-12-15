@@ -213,6 +213,20 @@ fi
 # 首次安装 / 回退：直接启动（回退目标为已运行过的版本）。升级：先用新镜像起候选容器做健康验证，
 # 通过后再替换正在运行的容器；候选验证失败时删除候选容器，旧容器不受影响。
 if [ "$ROLLBACK" -eq 0 ] && [ "$first_install" -eq 0 ]; then
+  # 迁移预检（只读）：用新镜像的 Prisma 检查线上数据库与迁移历史是否一致、是否有待执行迁移。
+  # 不修改数据库；输出 Prisma 的原始结果，退出码非 0 则停止，旧容器不受影响。
+  log "用新镜像检查数据库迁移状态（只读，不改动数据库）"
+  if ! docker compose run --rm --no-deps --entrypoint /bin/sh app -c '
+    set -e
+    export DATABASE_URL="postgresql://postgres:$(cat "$SECRETS_DIRECTORY/postgres_password")@db:5432/seanblog_frame?schema=public"
+    cd /app && npx prisma migrate status
+  '; then
+    echo "" >&2
+    echo "!! 数据库迁移预检未通过（见上方 Prisma 输出），已停止；正在运行的容器与数据库未被改动。" >&2
+    append_upgrade_log upgrade "$cur_tag" "$target_tag" "MIGRATION_PRECHECK_FAILED" "$(( $(date +%s) - start_started ))s"
+    exit 1
+  fi
+
   log "使用新镜像启动候选容器进行健康验证（不影响正在运行的容器）"
   docker rm -f seanblog-app-candidate >/dev/null 2>&1 || true
   if ! docker compose run -d --no-deps --name seanblog-app-candidate --entrypoint /bin/sh app -c "cd /app && exec node server.js"; then
