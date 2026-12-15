@@ -29,6 +29,12 @@ try {
 }
 
 let current = null // { id, mode, startedAt, finishedAt, exitCode, error }
+// 日志写入串行化：stdout/stderr 的多个 appendFile 并发时在某些文件系统上会相互覆盖，按顺序排队写入
+let writeQueue = Promise.resolve()
+function appendLog(text) {
+  writeQueue = writeQueue.then(() => fs.appendFile(LOG_PATH, text)).catch(() => undefined)
+  return writeQueue
+}
 
 function readToken(req) {
   const header = req.headers['x-update-token']
@@ -63,31 +69,34 @@ async function status() {
   return { ...current, logBytes: log.nextOffset }
 }
 
-function startRun(mode) {
+async function startRun(mode, targetTag) {
   if (current && current.finishedAt === null) return false
   const id = randomUUID()
   current = { id, mode, startedAt: new Date().toISOString(), finishedAt: null, exitCode: null, error: null }
-  void fs.mkdir(`${DEPLOY_DIR}/.seanblog`, { recursive: true })
-  void fs.writeFile(LOG_PATH, '')
+  await fs.mkdir(`${DEPLOY_DIR}/.seanblog`, { recursive: true })
+  await fs.writeFile(LOG_PATH, '')
 
   const env = { ...process.env, PATH: process.env.PATH, UPDATER_RUN: '1' }
   if (mode === 'rollback') env.ROLLBACK = '1'
+  // 后台指定了目标版本（如 0.7.8）时传给脚本；否则由脚本自行决定（latest）
+  if (mode === 'upgrade' && targetTag) env.IMAGE_TAG = targetTag
+  // 容器内无法访问宿主机端口，健康检查走 compose 服务名
+  env.HEALTH_BASE = 'http://app:3000'
   // 使用与当前镜像配套的 install.sh，并同步到部署目录（curl | bash 安装的目录可能没有该文件）
   try { await fs.copyFile('/app/install.sh', `${DEPLOY_DIR}/install.sh`) } catch { /* 保留部署目录已有版本 */ }
   const child = spawn('bash', ['-c', 'bash install.sh'], { cwd: DEPLOY_DIR, env, stdio: ['ignore', 'pipe', 'pipe'] })
 
   const append = (chunk) => {
-    void fs.appendFile(LOG_PATH, chunk).catch(() => undefined)
+    void appendLog(chunk.toString())
   }
   child.stdout.on('data', append)
   child.stderr.on('data', append)
   child.on('error', (error) => { current.error = error.message })
   child.on('close', (code) => {
     current.exitCode = code
-    current.finishedAt = new Date().toISOString()
-    void fs.appendFile(LOG_PATH, `\n[updater] ${mode} finished with exit code ${code} at ${current.finishedAt}\n`).catch(() => undefined)
-    // 防止日志无限增长
-    void fs.stat(LOG_PATH).then((s) => s.size > MAX_LOG_BYTES && fs.writeFile(LOG_PATH, '')).catch(() => undefined)
+    const finishedAt = new Date().toISOString()
+    // 先把结束行真正写入日志，再标记结束，保证读取方看到 finishedAt 时日志已完整
+    void appendLog(`\n[updater] ${mode} finished with exit code ${code} at ${finishedAt}\n`).then(() => { current.finishedAt = finishedAt })
   })
   return true
 }
@@ -100,9 +109,14 @@ const server = http.createServer(async (req, res) => {
     let body = ''
     for await (const chunk of req) { body += chunk; if (body.length > 4096) break }
     let mode = 'upgrade'
-    try { mode = JSON.parse(body || '{}').mode ?? 'upgrade' } catch { /* 使用默认 */ }
+    let tag = null
+    try {
+      const parsed = JSON.parse(body || '{}')
+      mode = parsed.mode ?? 'upgrade'
+      tag = typeof parsed.targetTag === 'string' && /^[a-zA-Z0-9._-]{1,64}$/.test(parsed.targetTag) ? parsed.targetTag : null
+    } catch { /* 使用默认 */ }
     if (mode !== 'upgrade' && mode !== 'rollback') return json(res, 400, { error: 'invalid mode' })
-    return json(res, startRun(mode) ? 202 : 409, current)
+    return json(res, (await startRun(mode, tag)) ? 202 : 409, current)
   }
 
   if (req.method === 'GET' && url.pathname === '/status') {

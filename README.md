@@ -143,6 +143,8 @@ SERVICES="app db" bash install.sh # 同时更新数据库镜像（默认只更�
 
 `bash install.sh --check` 可在不改动任何东西的前提下查看当前版本、目标标签、将更新的服务以及数据库镜像是否有更新。
 
+安装脚本会把运行参数写入部署目录的 `.env`：`IMAGE_TAG`（镜像标签）、`APP_PORT`（端口），以及通过环境变量传入的可选项 `IMAGE_NAME`（镜像仓库地址，默认 GHCR，可用于镜像加速站）、`INSTALL_RAW_BASE`（compose 下载地址，默认 GitHub raw）、`HOST_DEPLOY_DIR`（部署目录的宿主机路径，updater 备份时需要）。
+
 镜像标签由 `.env` 中的 `IMAGE_TAG` 控制（缺省 `latest`），compose 启动时读取；`install.sh` 会维护它，手动 `docker compose up -d` 也会沿用同一版本。
 
 命名卷保留所有数据，重建容器不丢失（数据库、文章、主题、密钥、上传媒体、后台设置）。**生产库切勿 `migrate reset`。**

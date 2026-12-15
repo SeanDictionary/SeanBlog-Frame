@@ -5,7 +5,7 @@
 #
 # 用法（服务同时声明 image 与 build，由命令决定拉镜像还是本地构建）：
 #   正式部署（拉镜像，推荐）  docker compose up -d
-#   镜像版本由 .env 中的 IMAGE_TAG 指定（缺省 latest）；install.sh 升级时记录上一个版本，
+#   镜像版本由 .env 中的 IMAGE_TAG 指定（缺省 latest）；IMAGE_NAME 可改为镜像加速站地址；install.sh 升级时记录上一个版本，
 #   支持 ROLLBACK=1 bash install.sh 回退。
 #   升级                      bash install.sh（或后台「一键更新」，由 updater 服务代为执行）
 #   手动                      docker compose pull app && docker compose up -d app
@@ -14,9 +14,12 @@
 # 站点 URL 在后台「站点信息」设置项运行时配置（镜像与域名解耦），无需重建即可改域名。
 # 数据持久化见命名卷，重建容器不丢失（数据库 / 文章 / 主题 / 密钥 / 后台设置）。
 
+# 固定 compose 项目名：无论部署目录叫什么、脚本在宿主机还是 updater 容器内执行，都操作同一组容器与卷。
+name: seanblog
+
 services:
   secrets:
-    image: ghcr.io/seandictionary/seanblog-frame:${IMAGE_TAG:-latest}
+    image: ${IMAGE_NAME:-ghcr.io/seandictionary/seanblog-frame}:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: Dockerfile
@@ -27,7 +30,7 @@ services:
       - seanblog_secrets:/run/secrets
 
   app:
-    image: ghcr.io/seandictionary/seanblog-frame:${IMAGE_TAG:-latest}
+    image: ${IMAGE_NAME:-ghcr.io/seandictionary/seanblog-frame}:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: Dockerfile
@@ -62,7 +65,7 @@ services:
   # 执行 install.sh（备份 → 拉取 app 镜像 → 重建 → 健康检查）。不对外暴露端口，
   # 仅 app 可访问。复用 app 镜像（内含 docker CLI 与 compose 插件）。
   updater:
-    image: ghcr.io/seandictionary/seanblog-frame:${IMAGE_TAG:-latest}
+    image: ${IMAGE_NAME:-ghcr.io/seandictionary/seanblog-frame}:${IMAGE_TAG:-latest}
     build:
       context: .
       dockerfile: Dockerfile
@@ -74,6 +77,10 @@ services:
       SECRETS_DIRECTORY: /run/secrets
       DEPLOY_DIR: /deploy
       APP_PORT: ${APP_PORT:-3000}
+      INSTALL_RAW_BASE: ${INSTALL_RAW_BASE:-}
+      # 部署目录在宿主机上的绝对路径（install.sh 写入 .env）：Docker 挂载的是宿主机路径，
+      # updater 容器内执行备份时需要用它把备份目录挂进临时容器
+      HOST_DEPLOY_DIR: ${HOST_DEPLOY_DIR:-}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./:/deploy

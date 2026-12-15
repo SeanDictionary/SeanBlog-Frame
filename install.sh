@@ -25,10 +25,11 @@
 set -euo pipefail
 
 REPO="SeanDictionary/SeanBlog-Frame"
-RAW="https://raw.githubusercontent.com/$REPO/main"
+RAW="${INSTALL_RAW_BASE:-https://raw.githubusercontent.com/$REPO/main}" # compose 下载地址，可用 INSTALL_RAW_BASE 覆盖
 COMPOSE_FILE="docker-compose.yml"
 ENV_FILE=".env"
-HEALTH_URL="http://127.0.0.1:${APP_PORT:-3000}/api/health"
+# 健康检查地址：宿主机执行时用 127.0.0.1:端口；在 updater 容器内执行时用 compose 服务名（HEALTH_BASE 由 updater 注入）
+HEALTH_URL="${HEALTH_BASE:-http://127.0.0.1:${APP_PORT:-3000}}/api/health"
 HEALTH_TIMEOUT=180   # 等待应用就绪的最长秒数
 SERVICES="${SERVICES:-app updater secrets}"   # 本次要更新的服务；首次安装自动改为全部
                                            # updater / secrets 幂等：确保更新代理存在、密钥齐全
@@ -38,7 +39,7 @@ PREV_TAG_FILE="$STATE_DIR/previous-tag"
 UPGRADE_LOG="$STATE_DIR/upgrade.log"
 BACKUP_ROOT="backups"
 CHECK_ONLY=0
-ROLLBACK=0
+ROLLBACK="${ROLLBACK:-0}"
 for arg in "$@"; do
   case "$arg" in
     --check|-n) CHECK_ONLY=1 ;;
@@ -75,6 +76,23 @@ write_tag() {
     sed -i.bak "s/^IMAGE_TAG=.*/IMAGE_TAG=$tag/" "$ENV_FILE" && rm -f "$ENV_FILE.bak"
   else
     printf '\n# 由 install.sh 维护：当前运行的镜像版本，用于回退\nIMAGE_TAG=%s\n' "$tag" >> "$ENV_FILE"
+  fi
+  # 通过环境变量指定的镜像名 / 端口同样持久化，之后 updater 或手动 compose 命令才能使用相同的值
+  # 用 if 而非 && 链：set -e 下函数末尾的 false 会让整个脚本退出
+  if [ -n "${IMAGE_NAME:-}" ]; then persist_env IMAGE_NAME "$IMAGE_NAME"; fi
+  if [ -n "${APP_PORT:-}" ]; then persist_env APP_PORT "$APP_PORT"; fi
+  if [ -n "${INSTALL_RAW_BASE:-}" ]; then persist_env INSTALL_RAW_BASE "$INSTALL_RAW_BASE"; fi
+  if [ "${UPDATER_RUN:-}" != "1" ]; then persist_env HOST_DEPLOY_DIR "$PWD"; fi
+}
+# 把 KEY=VALUE 写入 .env（已存在则替换），供后续 docker compose 命令沿用
+persist_env() {
+  local key="$1" value="$2"
+  mkdir -p "$STATE_DIR"
+  touch "$ENV_FILE"
+  if grep -q "^$key=" "$ENV_FILE"; then
+    sed -i.bak "s|^$key=.*|$key=$value|" "$ENV_FILE" && rm -f "$ENV_FILE.bak"
+  else
+    printf '%s=%s\n' "$key" "$value" >> "$ENV_FILE"
   fi
 }
 append_upgrade_log() {
@@ -179,7 +197,8 @@ if [ "$ROLLBACK" -eq 0 ] && [ "$first_install" -eq 0 ]; then
   for vol in content uploads themes; do
     volume=$(docker volume ls --filter "name=seanblog_${vol}$" -q | head -1)
     if [ -z "$volume" ]; then warn "未找到卷 seanblog_${vol}，跳过"; continue; fi
-    if docker run --rm -v "$volume":/data:ro -v "$PWD/$backup_dir":/out alpine tar czf "/out/${vol}.tgz" -C /data . >/dev/null 2>&1; then
+    # docker -v 挂载的是宿主机路径：在 updater 容器内执行时要用宿主机上的部署目录（HOST_DEPLOY_DIR）
+    if docker run --rm -v "$volume":/data:ro -v "${HOST_DEPLOY_DIR:-$PWD}/$backup_dir":/out alpine tar czf "/out/${vol}.tgz" -C /data .; then
       printf '  %-8s：%s\n' "$vol" "$(du -h "$backup_dir/${vol}.tgz" | cut -f1)"
     else
       warn "卷 $vol 备份失败"; backup_failed=1
@@ -193,11 +212,7 @@ if [ "$ROLLBACK" -eq 0 ] && [ "$first_install" -eq 0 ]; then
   ls -1dt "$BACKUP_ROOT"/*/ 2>/dev/null | tail -n +"$((KEEP_BACKUPS + 1))" | while read -r old; do rm -rf "$old"; done
 fi
 
-# --- 5. 记录升级前标签（用于回退）---
-if [ "$ROLLBACK" -eq 0 ] && [ "$first_install" -eq 0 ]; then
-  mkdir -p "$STATE_DIR"
-  echo "$cur_tag" > "$PREV_TAG_FILE"
-fi
+# --- 5. 写入目标标签（升级前标签在切换前才记录，失败路径不覆盖回退点）---
 write_tag "$target_tag"
 
 # --- 6. 拉取镜像并启动 ---
@@ -206,6 +221,7 @@ log "拉取镜像（首次部署会下载镜像，耗时较长）"
 if ! docker compose pull $services; then
   echo "" >&2
   echo "!! 镜像拉取失败（目标标签 $target_tag），已停止；正在运行的容器与数据未被改动。" >&2
+  write_tag "$cur_tag"
   append_upgrade_log "$([ "$ROLLBACK" -eq 1 ] && echo rollback || echo upgrade)" "$cur_tag" "$target_tag" "PULL_FAILED" "$(( $(date +%s) - start_started ))s"
   exit 1
 fi
@@ -223,6 +239,7 @@ if [ "$ROLLBACK" -eq 0 ] && [ "$first_install" -eq 0 ]; then
   '; then
     echo "" >&2
     echo "!! 数据库迁移预检未通过（见上方 Prisma 输出），已停止；正在运行的容器与数据库未被改动。" >&2
+    write_tag "$cur_tag"
     append_upgrade_log upgrade "$cur_tag" "$target_tag" "MIGRATION_PRECHECK_FAILED" "$(( $(date +%s) - start_started ))s"
     exit 1
   fi
@@ -232,6 +249,7 @@ if [ "$ROLLBACK" -eq 0 ] && [ "$first_install" -eq 0 ]; then
   if ! docker compose run -d --no-deps --name seanblog-app-candidate --entrypoint /bin/sh app -c "cd /app && exec node server.js"; then
     echo "" >&2
     echo "!! 候选容器启动失败，已停止；正在运行的容器与数据未被改动。" >&2
+    write_tag "$cur_tag"
     append_upgrade_log upgrade "$cur_tag" "$target_tag" "CANDIDATE_START_FAILED" "$(( $(date +%s) - start_started ))s"
     exit 1
   fi
@@ -250,14 +268,24 @@ if [ "$ROLLBACK" -eq 0 ] && [ "$first_install" -eq 0 ]; then
     docker logs seanblog-app-candidate >&2 2>&1 || true
     docker rm -f seanblog-app-candidate >/dev/null 2>&1 || true
     echo "!! 已停止；正在运行的容器与数据未被改动。" >&2
+    write_tag "$cur_tag"
     append_upgrade_log upgrade "$cur_tag" "$target_tag" "CANDIDATE_UNHEALTHY" "$(( $(date +%s) - start_started ))s"
     exit 1
   fi
   log "候选容器健康，开始切换"
 fi
 
+# 回退点：只有在镜像拉取、迁移预检、候选验证都通过后，才把升级前的标签记为可回退版本
+if [ "$ROLLBACK" -eq 0 ] && [ "$first_install" -eq 0 ]; then
+  mkdir -p "$STATE_DIR"
+  echo "$cur_tag" > "$PREV_TAG_FILE"
+fi
+
 if [ "$ROLLBACK" -eq 1 ]; then
   docker compose up -d app
+elif [ "${UPDATER_RUN:-}" = "1" ]; then
+  # 由 updater 容器发起时不能重建 updater 自身（会杀掉正在执行的脚本），只重建 app / secrets
+  docker compose up -d app secrets
 else
   docker compose up -d $services
 fi
@@ -326,8 +354,8 @@ if [ "$ROLLBACK" -eq 0 ] && [ -n "$pending_tasks" ] && [ "$pending_tasks" != "0"
   printf '%s升级任务：%s后台有 %s 个内容迁移任务待运行，请登录后台 →「任务」逐个运行。%s\n' "$c_yellow" "$c_reset" "$pending_tasks" "$c_reset"
 fi
 printf '\n'
-printf '后台地址：http://localhost:${APP_PORT:-3000}/admin （本机）\n'
-printf '          http://<服务器IP>:${APP_PORT:-3000}/admin （远程）\n'
+printf '后台地址：http://localhost:%s/admin （本机）\n' "${APP_PORT:-3000}"
+printf '          http://<服务器IP>:%s/admin （远程）\n' "${APP_PORT:-3000}"
 printf '\n'
 printf '下一步：登录后台「站点信息」设置真实域名（如 https://blog.example.com），保存即生效。\n'
 printf '\n'

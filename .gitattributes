@@ -1,0 +1,2 @@
+# 部署脚本必须使用 LF 行尾（容器内以 sh 执行，CRLF 会导致 "set: illegal option"）
+*.sh text eol=lf

@@ -83,7 +83,7 @@ export function UpdateDialog({ version }: { version: VersionInfo }) {
       const response = await fetch('/api/admin/update/start', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'same-origin': '1' },
-        body: JSON.stringify({ mode }),
+        body: JSON.stringify({ mode, ...(mode === 'upgrade' && version.latest ? { targetTag: version.latest.replace(/^v/, '') } : {}) }),
       })
       const data = (await response.json()) as { runId?: string; error?: { message?: string } }
       if (response.status === 503) { setUnavailable(true); return }

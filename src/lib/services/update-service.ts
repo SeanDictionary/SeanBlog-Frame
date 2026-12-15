@@ -88,7 +88,7 @@ export async function startUpdate(input: { mode: 'upgrade' | 'rollback'; targetT
 
   let state: UpdaterState
   try {
-    state = await callUpdater('/run', { method: 'POST', body: JSON.stringify({ mode: input.mode }) })
+    state = await callUpdater('/run', { method: 'POST', body: JSON.stringify({ mode: input.mode, targetTag: input.mode === 'upgrade' ? input.targetTag?.replace(/^v/, '') ?? null : null }) })
   } catch (error) {
     await finishRun(run.id, 'failed', error instanceof Error ? error.message : String(error), String(error))
     throw error
