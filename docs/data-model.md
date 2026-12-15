@@ -49,7 +49,7 @@ model User {
   sessionTokenVersion  Int      @default(0)
 
   createdAt            DateTime @default(now())
-  updatedAt            DateTime @updatedAt
+  updatedAt            DateTime @updatedAt  // 仅正文/标题变化时刷新；元数据修改、状态变更、浏览计数、维护回填均保留原值
 }
 ```
 

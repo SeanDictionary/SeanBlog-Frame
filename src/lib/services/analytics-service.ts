@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { AnalyticsDimension } from '@prisma/client'
-import type { Prisma } from '@prisma/client'
+import { Prisma } from '@prisma/client'
 
 import { getCountryByIp, isPrivateIp } from '@/lib/geoip'
 import { extractReferrerDomain, isCrawlerUa, parseBrowser, parseOperatingSystem } from '@/lib/analytics/parse'
@@ -453,13 +453,13 @@ export async function createAnalyticsEvent(input: AnalyticsEventInput, metadata:
   })
 
   if (content.articleId) {
-    await prisma.article.update({
-      where: { id: content.articleId },
-      data: {
-        viewCount: { increment: 1 },
-        ...(isNewArticleVisitor ? { visitorCount: { increment: 1 } } : {}),
-      },
-    }).catch(() => undefined)
+    // 浏览计数不是内容变化：用原生 SQL 绕过 Prisma 的 @updatedAt，避免每次访问都刷新文章更新时间
+    await prisma.$executeRaw`
+      UPDATE "Article"
+      SET "viewCount" = "viewCount" + 1
+          ${isNewArticleVisitor ? Prisma.sql`, "visitorCount" = "visitorCount" + 1` : Prisma.empty}
+      WHERE "id" = ${content.articleId}
+    `.catch(() => undefined)
   }
 
   return { skipped: false as const, event }

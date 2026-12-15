@@ -1025,12 +1025,15 @@ export async function bulkUpdateArticles(input: ArticleBulkActionInput) {
   const data = bulkStatusData(input.action)
   if (!data) throw badRequest('Unsupported bulk article action.')
 
-  const result = await getPrisma().article.updateMany({
-    where: { id: { in: input.ids } },
-    data,
-  })
+  // 批量改状态属于管理操作而非内容变化：用原生 SQL 绕过 @updatedAt，保留文章更新时间
+  const idList = input.ids as string[]
+  const result = await getPrisma().$executeRaw`
+    UPDATE "Article"
+    SET "status" = ${data.status!}::"ArticleStatus", "publishedAt" = ${data.publishedAt ?? null}
+    WHERE "id" IN (${Prisma.join(idList)})
+  `
 
-  return { count: result.count }
+  return { count: result }
 }
 
 export async function exportAdminArticles(input: {
@@ -1411,6 +1414,7 @@ export async function updateArticle(id: string, input: ArticleUpdateInput) {
       title: true,
       contentPath: true,
       legacyContentMarkdown: true,
+      updatedAt: true,
     },
   })
 
@@ -1420,6 +1424,9 @@ export async function updateArticle(id: string, input: ArticleUpdateInput) {
 
   const data = buildArticleData(input)
   const contentChanged = input.contentMarkdown !== undefined
+  // 更新时间只反映内容变化（正文或标题）；仅改 SEO / 分类标签 / 状态等元数据时保留原值
+  const titleChanged = input.title !== undefined && input.title !== existing.title
+  const contentTouched = contentChanged || titleChanged
   const previousMarkdown = contentChanged ? await readMarkdownFromStorage(existing) : ''
   const markdown = input.contentMarkdown ?? previousMarkdown
   let contentPath: string | null = null
@@ -1441,6 +1448,8 @@ export async function updateArticle(id: string, input: ArticleUpdateInput) {
         where: { id },
         data: {
           ...data,
+          // 显式写回旧值可覆盖 Prisma 的 @updatedAt 自动刷新
+          ...(contentTouched ? {} : { updatedAt: existing.updatedAt }),
           ...(contentPath ? { contentPath } : {}),
           ...(contentHtml ? { legacyContentHtml: contentHtml } : {}),
           ...(searchText ? { searchText } : {}),
