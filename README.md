@@ -123,7 +123,7 @@ SERVICES="app db" bash install.sh # 同时更新数据库镜像（默认只更�
 
 每次升级脚本会依次：
 
-1. 从 `raw.githubusercontent.com` 同步最新 `docker-compose.yml`（本地有改动先备份）；下载失败视为网络问题，直接停止并输出错误，由管理员处理网络后重试
+1. 从 `raw.githubusercontent.com` 同步最新 `docker-compose.yml`（本地有改动先备份）；下载失败视为网络问题，直接停止并输出错误，由管理员处理网络后重试。服务器需要代理才能访问 GitHub 时，执行 `HTTPS_PROXY=http://127.0.0.1:7891 bash install.sh`（curl 会使用该代理；脚本会把它写入 `.env`，后台一键更新时 updater 容器同样使用）
 2. **备份**：`pg_dump` 导出数据库，并打包 `content` / `uploads` / `themes` 三个卷到 `./backups/<时间戳>/`（默认保留最近 5 份，`KEEP_BACKUPS` 可调）。备份不完整时中止升级（`FORCE=1` 可跳过）
 3. 记录当前镜像标签到 `.seanblog/previous-tag`，把目标标签写入 `.env` 的 `IMAGE_TAG`
 4. 拉取 **app** 镜像（数据库容器不动；需要给 PostgreSQL 打补丁时用 `SERVICES="app db"`）。拉取失败立即停止，**不会**用本地旧镜像重跑容器

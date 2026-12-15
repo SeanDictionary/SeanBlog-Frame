@@ -81,6 +81,10 @@ services:
       # 部署目录在宿主机上的绝对路径（install.sh 写入 .env）：Docker 挂载的是宿主机路径，
       # updater 容器内执行备份时需要用它把备份目录挂进临时容器
       HOST_DEPLOY_DIR: ${HOST_DEPLOY_DIR:-}
+      # 服务器经代理出网时由 install.sh 写入 .env；updater 内的健康检查走 compose 服务名，必须排除在代理之外
+      HTTPS_PROXY: ${HTTPS_PROXY:-}
+      HTTP_PROXY: ${HTTP_PROXY:-}
+      NO_PROXY: localhost,127.0.0.1,db,app,updater,seanblog-db,${NO_PROXY:-}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./:/deploy

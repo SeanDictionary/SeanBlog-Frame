@@ -83,6 +83,10 @@ write_tag() {
   if [ -n "${APP_PORT:-}" ]; then persist_env APP_PORT "$APP_PORT"; fi
   if [ -n "${INSTALL_RAW_BASE:-}" ]; then persist_env INSTALL_RAW_BASE "$INSTALL_RAW_BASE"; fi
   if [ "${UPDATER_RUN:-}" != "1" ]; then persist_env HOST_DEPLOY_DIR "$PWD"; fi
+  # 服务器通过 HTTP 代理出网时（如 mihomo），把代理设置持久化，updater 容器内下载 compose 才能复用
+  if [ -n "${HTTPS_PROXY:-}" ]; then persist_env HTTPS_PROXY "$HTTPS_PROXY"; fi
+  if [ -n "${HTTP_PROXY:-}" ]; then persist_env HTTP_PROXY "$HTTP_PROXY"; fi
+  if [ -n "${NO_PROXY:-}" ]; then persist_env NO_PROXY "$NO_PROXY"; fi
 }
 # 把 KEY=VALUE 写入 .env（已存在则替换），供后续 docker compose 命令沿用
 persist_env() {
