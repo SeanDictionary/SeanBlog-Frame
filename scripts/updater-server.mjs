@@ -72,6 +72,8 @@ function startRun(mode) {
 
   const env = { ...process.env, PATH: process.env.PATH, UPDATER_RUN: '1' }
   if (mode === 'rollback') env.ROLLBACK = '1'
+  // 使用与当前镜像配套的 install.sh，并同步到部署目录（curl | bash 安装的目录可能没有该文件）
+  try { await fs.copyFile('/app/install.sh', `${DEPLOY_DIR}/install.sh`) } catch { /* 保留部署目录已有版本 */ }
   const child = spawn('bash', ['-c', 'bash install.sh'], { cwd: DEPLOY_DIR, env, stdio: ['ignore', 'pipe', 'pipe'] })
 
   const append = (chunk) => {

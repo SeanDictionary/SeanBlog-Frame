@@ -108,7 +108,18 @@ ensure_compose() {
     fi
   else
     rm -f "$tmp"
-    if [ -f "$COMPOSE_FILE" ]; then
+    # 回退 1：从运行中的 app 容器取镜像内置的 compose（与当前镜像版本匹配）
+    if [ "$UPDATER_RUN" != "1" ] && docker compose cp app:/app/docker-compose.yml "$tmp" >/dev/null 2>&1 && [ -s "$tmp" ]; then
+      if [ ! -f "$COMPOSE_FILE" ]; then
+        mv -f "$tmp" "$COMPOSE_FILE"; log "已使用镜像内置的 $COMPOSE_FILE"
+      elif cmp -s "$COMPOSE_FILE" "$tmp"; then
+        rm -f "$tmp"; log "本地 $COMPOSE_FILE 与当前镜像一致"
+      else
+        local backup="${COMPOSE_FILE}.bak.$(date +%Y%m%d%H%M%S)"
+        cp -f "$COMPOSE_FILE" "$backup"; mv -f "$tmp" "$COMPOSE_FILE"
+        warn "无法访问 GitHub，已用镜像内置的 $COMPOSE_FILE 更新本地文件（旧文件备份为 $backup）"
+      fi
+    elif [ -f "$COMPOSE_FILE" ]; then
       warn "无法从仓库拉取最新 $COMPOSE_FILE（离线/网络受限），沿用本地版本"
     else
       die "无 $COMPOSE_FILE 且无法从仓库下载（离线/网络受限）"
