@@ -12,6 +12,7 @@ export type VersionInfo = {
   latest: string | null
   hasUpdate: boolean
   releaseNotes: string | null
+  releaseNotesHtml: string | null
   releaseUrl: string | null
   publishedAt: string | null
   checking: boolean
@@ -143,12 +144,11 @@ export function UpdateDialog({ version }: { version: VersionInfo }) {
               {!version.hasUpdate && !version.checking && !version.error && (
                 <p className="mb-4 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-green-800 dark:border-green-900 dark:bg-green-950/30 dark:text-green-200">已是最新版本。</p>
               )}
-              {version.releaseNotes && (
-                <details className="mb-4" open>
-                  <summary className="cursor-pointer font-medium">{version.hasUpdate ? '更新说明' : '当前版本的更新说明'}</summary>
-                  <pre className="mt-2 max-h-48 overflow-auto whitespace-pre-wrap rounded-md bg-neutral-50 p-3 font-sans text-xs leading-5 text-neutral-700 dark:bg-neutral-900 dark:text-neutral-300">{version.releaseNotes}</pre>
+              {version.releaseNotesHtml && (
+                <div className="mb-4">
+                  <div className="article-content max-h-64 overflow-auto rounded-md border border-neutral-200 p-4 text-sm dark:border-neutral-800" dangerouslySetInnerHTML={{ __html: version.releaseNotesHtml }} />
                   {version.releaseUrl && <a href={version.releaseUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs text-blue-600 hover:underline dark:text-blue-300">在 GitHub 查看</a>}
-                </details>
+                </div>
               )}
 
               {unavailable && (

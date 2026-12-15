@@ -1,4 +1,5 @@
 import packageJson from '@/../package.json'
+import { markdownToHtml } from '@/lib/content/markdown'
 import { handleApiError, json } from '@/lib/api/response'
 import { requireAdmin } from '@/lib/auth.utils'
 
@@ -9,8 +10,9 @@ export type VersionCheckResult = {
   latest: string | null
   hasUpdate: boolean
   checkedAt: string
-  /** 最新 Release 的说明与链接（Markdown 原文） */
+  /** 最新 Release 的说明（Markdown 原文）与用文章渲染管线生成的 HTML */
   releaseNotes: string | null
+  releaseNotesHtml: string | null
   releaseUrl: string | null
   publishedAt: string | null
 }
@@ -66,6 +68,7 @@ async function performCheck(): Promise<VersionCheckResult> {
   return {
     current,
     latest: release?.tag ?? null,
+    releaseNotesHtml: release?.notes ? await markdownToHtml(release.notes) : null,
     hasUpdate: release ? compareSemver(current, release.tag) < 0 : false,
     checkedAt: new Date().toISOString(),
     releaseNotes: release?.notes ?? null,

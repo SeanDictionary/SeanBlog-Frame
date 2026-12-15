@@ -34,7 +34,7 @@ function isNavigationItemActive(pathname: string, item: AdminNavigationItem) {
 export function AdminSidebarClient({ navigation, userName, siteName = 'SeanBlog', currentVersion, signOutAction }: AdminSidebarClientProps) {
   const pathname = usePathname()
   const [isCollapsed, setIsCollapsed] = useState(false)
-  const [versionCheck, setVersionCheck] = useState<VersionInfo>({ current: currentVersion, latest: null, hasUpdate: false, releaseNotes: null, releaseUrl: null, publishedAt: null, checking: false, error: false })
+  const [versionCheck, setVersionCheck] = useState<VersionInfo>({ current: currentVersion, latest: null, hasUpdate: false, releaseNotes: null, releaseNotesHtml: null, releaseUrl: null, publishedAt: null, checking: false, error: false })
 
   // 进入后台时检查一次新版本（服务端有 5 分钟缓存，不会频繁访问 GitHub）
   useEffect(() => {
@@ -49,6 +49,7 @@ export function AdminSidebarClient({ navigation, userName, siteName = 'SeanBlog'
           latest: data.latest ?? null,
           hasUpdate: Boolean(data.hasUpdate),
           releaseNotes: data.releaseNotes ?? null,
+          releaseNotesHtml: data.releaseNotesHtml ?? null,
           releaseUrl: data.releaseUrl ?? null,
           publishedAt: data.publishedAt ?? null,
           checking: false,
