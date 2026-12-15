@@ -143,7 +143,11 @@ export function AdminSidebarClient({ navigation, userName, siteName = 'SeanBlog'
                   {isOpen && (
                     <div className={isCollapsed ? 'grid' : 'ml-4 space-y-1 border-l border-neutral-200 pl-3 dark:border-neutral-800'}>
                       {item.children!.map((child) => {
-                        const childActive = pathname === child.href || pathname.startsWith(`${child.href}/`)
+                        // 子项之间可能存在前缀包含关系（如 /admin/tasks 与 /admin/tasks/runs），取匹配路径最长的子项为激活项
+                        const childActive = (() => {
+                          const matches = (item.children ?? []).filter((candidate) => pathname === candidate.href || pathname.startsWith(`${candidate.href}/`))
+                          return matches.includes(child) && matches.every((candidate) => candidate.href.length <= child.href.length)
+                        })()
                         return (
                           <Link
                             key={child.href}
