@@ -113,6 +113,14 @@ ROLLBACK=1 bash install.sh        # 回退到上一次升级前的版本
 SERVICES="app db" bash install.sh # 同时更新数据库镜像（默认只更新 app）
 ```
 
+#### 后台一键更新
+
+后台侧边栏底部的版本号会自动检查 GitHub 最新 Release：有新版本时以橙色标签显示在当前版本旁。点击版本号打开更新弹窗，可查看更新说明、发布时间，点「立即更新」确认后，由 compose 中的 `updater` 服务在部署目录执行 `install.sh`（同样会先备份），弹窗内实时显示完整输出；应用重建的十几秒内输出会暂停，恢复后自动续读。「回退上一版本」也在同一弹窗。
+
+> 一键更新需要 compose 中的 `updater` 服务（挂载 Docker socket，仅 compose 内网可达，用共享密钥校验，只会执行 `install.sh`）。从旧版本升级后，需在服务器上手动执行一次 `bash install.sh` 以启用该服务，之后即可在后台更新。
+
+#### 手动升级
+
 每次升级脚本会依次：
 
 1. 同步最新 `docker-compose.yml`（本地有改动先备份）
@@ -129,6 +137,8 @@ SERVICES="app db" bash install.sh # 同时更新数据库镜像（默认只更�
 > curl -fsSL https://raw.githubusercontent.com/SeanDictionary/SeanBlog-Frame/main/docker-compose.yml -o docker-compose.yml
 > docker compose pull app && docker compose up -d app   # migrate deploy 自动应用新迁移
 > ```
+
+`bash install.sh --check` 可在不改动任何东西的前提下查看当前版本、目标标签、将更新的服务以及数据库镜像是否有更新。
 
 镜像标签由 `.env` 中的 `IMAGE_TAG` 控制（缺省 `latest`），compose 启动时读取；`install.sh` 会维护它，手动 `docker compose up -d` 也会沿用同一版本。
 
@@ -221,7 +231,7 @@ docker compose logs -f app            # 实时日志
 docker compose restart app            # 重启应用（不动数据库）
 docker compose ps                      # 查看健康状态（app 有 /api/health 探活）
 bash install.sh --check                # 检查是否有新版本、数据库镜像是否待更新
-ROLLBACK=1 bash install.sh             # 回退到上一次升级前的版本
+ROLLBACK=1 bash install.sh             # 回退到上一次升级前的版本（后台版本号弹窗里也可操作）
 cat .seanblog/upgrade.log              # 升级历史（时间 / 模式 / 前后标签 / 结果 / 耗时）
 ```
 

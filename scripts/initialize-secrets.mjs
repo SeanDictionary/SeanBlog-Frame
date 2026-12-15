@@ -2,7 +2,8 @@ import { randomBytes } from 'node:crypto'
 import { chmod, mkdir, open, readFile } from 'node:fs/promises'
 
 const secretsDirectory = process.env.SECRETS_DIRECTORY ?? '/run/secrets'
-const secretFiles = ['auth_secret', 'postgres_password']
+// update_token：后台「一键更新」调用 updater 服务时使用的共享密钥
+const secretFiles = ['auth_secret', 'postgres_password', 'update_token']
 
 async function ensureSecret(filename) {
   const path = `${secretsDirectory}/${filename}`

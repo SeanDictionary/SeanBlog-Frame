@@ -4,11 +4,15 @@ import { requireAdmin } from '@/lib/auth.utils'
 
 const REPO = 'SeanDictionary/SeanBlog-Frame'
 
-type VersionCheckResult = {
+export type VersionCheckResult = {
   current: string
   latest: string | null
   hasUpdate: boolean
   checkedAt: string
+  /** 最新 Release 的说明与链接（Markdown 原文） */
+  releaseNotes: string | null
+  releaseUrl: string | null
+  publishedAt: string | null
 }
 
 type CachedCheck = { result: VersionCheckResult; expiresAt: number }
@@ -35,7 +39,9 @@ function compareSemver(left: string, right: string) {
   return 0
 }
 
-async function fetchLatestReleaseTag(): Promise<string | null> {
+type LatestRelease = { tag: string; notes: string; url: string | null; publishedAt: string | null }
+
+async function fetchLatestRelease(): Promise<LatestRelease | null> {
   // GitHub 未授权速率限制 60/小时/IP；调用方已有 5 分钟内存缓存兜底。
   const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
     headers: { accept: 'application/vnd.github+json', 'user-agent': 'SeanBlog-Frame' },
@@ -43,21 +49,26 @@ async function fetchLatestReleaseTag(): Promise<string | null> {
   })
   if (res.status === 404) return null // 仓库尚无 release
   if (!res.ok) throw new Error(`GitHub releases/latest responded ${res.status}`)
-  const data = (await res.json()) as { tag_name?: string }
-  return typeof data.tag_name === 'string' && data.tag_name.trim() ? data.tag_name.trim() : null
+  const data = (await res.json()) as { tag_name?: string; body?: string | null; html_url?: string; published_at?: string | null }
+  const tag = typeof data.tag_name === 'string' && data.tag_name.trim() ? data.tag_name.trim() : null
+  if (!tag) return null
+  return { tag, notes: (data.body ?? '').slice(0, 20_000), url: data.html_url ?? null, publishedAt: data.published_at ?? null }
 }
 
 async function performCheck(): Promise<VersionCheckResult> {
   const current = String(packageJson.version)
-  const latest = await fetchLatestReleaseTag().catch((error) => {
+  const release = await fetchLatestRelease().catch((error) => {
     console.error('[version] failed to fetch latest release:', error)
     return null
   })
   return {
     current,
-    latest,
-    hasUpdate: latest ? compareSemver(current, latest) < 0 : false,
+    latest: release?.tag ?? null,
+    hasUpdate: release ? compareSemver(current, release.tag) < 0 : false,
     checkedAt: new Date().toISOString(),
+    releaseNotes: release?.notes ?? null,
+    releaseUrl: release?.url ?? null,
+    publishedAt: release?.publishedAt ?? null,
   }
 }
 

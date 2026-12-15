@@ -12,6 +12,7 @@
 
 ### Added
 
+- 后台一键更新：侧边栏版本号自动检查新版本，有新版时以橙色标签显示最新版本号；点击打开更新弹窗，显示当前 / 最新版本、发布说明与时间，「立即更新」由新增的 compose 服务 `updater`（复用 app 镜像，内含 docker CLI；仅 compose 内网可达，共享密钥校验，只执行 `install.sh`）执行备份 → 拉取 → 重建，弹窗内实时显示完整输出（app 重启期间暂停、恢复后自动续读）；同一弹窗可「回退上一版本」。更新启动与结果写入操作日志（模块 `system`）。`/api/admin/version` 现返回 Release 说明、链接与发布时间。从旧版本升级后需在服务器手动执行一次 `bash install.sh` 启用 updater 服务。
 - 部署与升级流程增强：
   - `install.sh` 升级前自动备份（`pg_dump` + `content` / `uploads` / `themes` 卷打包到 `./backups/<时间戳>/`，默认保留 5 份，备份不完整则中止），只拉取并重建 `app` 容器（`SERVICES="app db"` 可同时更新数据库镜像），记录升级前镜像标签到 `.seanblog/previous-tag` 并写入 `.env` 的 `IMAGE_TAG`，支持 `ROLLBACK=1` 一键回退、`--check` 预检（含数据库镜像是否待更新）、`IMAGE_TAG=<版本>` 指定版本；每次升级写入 `.seanblog/upgrade.log`；就绪后提示后台待运行的升级任务数。
   - compose 中应用镜像标签改为 `${IMAGE_TAG:-latest}`。

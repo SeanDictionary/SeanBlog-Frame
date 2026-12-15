@@ -5,6 +5,8 @@ import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 
+import { UpdateDialog, type VersionInfo } from '@/components/admin/update-dialog'
+
 type AdminNavigationItem = {
   href: Route
   label: string
@@ -32,18 +34,31 @@ function isNavigationItemActive(pathname: string, item: AdminNavigationItem) {
 export function AdminSidebarClient({ navigation, userName, siteName = 'SeanBlog', currentVersion, signOutAction }: AdminSidebarClientProps) {
   const pathname = usePathname()
   const [isCollapsed, setIsCollapsed] = useState(false)
-  const [versionCheck, setVersionCheck] = useState<{ latest: string | null; hasUpdate: boolean; checking: boolean; error: boolean }>({ latest: null, hasUpdate: false, checking: false, error: false })
+  const [versionCheck, setVersionCheck] = useState<VersionInfo>({ current: currentVersion, latest: null, hasUpdate: false, releaseNotes: null, releaseUrl: null, publishedAt: null, checking: false, error: false })
 
-  async function checkForUpdate() {
+  // 进入后台时检查一次新版本（服务端有 5 分钟缓存，不会频繁访问 GitHub）
+  useEffect(() => {
+    let cancelled = false
     setVersionCheck((prev) => ({ ...prev, checking: true, error: false }))
-    try {
-      const res = await fetch('/api/admin/version', { headers: { 'same-origin': '1' } })
-      const data = (await res.json()) as { latest?: string | null; hasUpdate?: boolean }
-      setVersionCheck({ latest: data.latest ?? null, hasUpdate: Boolean(data.hasUpdate), checking: false, error: false })
-    } catch {
-      setVersionCheck((prev) => ({ ...prev, checking: false, error: true }))
-    }
-  }
+    fetch('/api/admin/version', { headers: { 'same-origin': '1' } })
+      .then(async (res) => {
+        const data = (await res.json()) as Partial<VersionInfo>
+        if (cancelled || !res.ok) throw new Error('version check failed')
+        setVersionCheck({
+          current: data.current ?? currentVersion,
+          latest: data.latest ?? null,
+          hasUpdate: Boolean(data.hasUpdate),
+          releaseNotes: data.releaseNotes ?? null,
+          releaseUrl: data.releaseUrl ?? null,
+          publishedAt: data.publishedAt ?? null,
+          checking: false,
+          error: false,
+        })
+      })
+      .catch(() => { if (!cancelled) setVersionCheck((prev) => ({ ...prev, checking: false, error: true })) })
+    return () => { cancelled = true }
+  }, [currentVersion])
+
   const activeParentHref = useMemo(() => navigation.find((item) => isNavigationItemActive(pathname, item) && item.children)?.href ?? null, [navigation, pathname])
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => activeParentHref ? new Set([activeParentHref]) : new Set())
 
@@ -86,21 +101,7 @@ export function AdminSidebarClient({ navigation, userName, siteName = 'SeanBlog'
           >
             <span className="whitespace-nowrap text-lg font-semibold leading-tight tracking-tight">{siteName} <span className="inline-block translate-y-0.5 text-base font-normal text-neutral-400">Admin</span></span>
           </Link>
-          <button
-            type="button"
-            onClick={checkForUpdate}
-            disabled={versionCheck.checking}
-            title="点击检查是否有新版本"
-            className="mt-0.5 block text-left text-[11px] font-normal leading-tight text-neutral-400 transition-colors hover:text-neutral-600 disabled:opacity-60 dark:text-neutral-500 dark:hover:text-neutral-300"
-          >
-            {versionCheck.checking
-              ? '检查更新中…'
-              : versionCheck.error
-                ? `v${currentVersion}（检查失败）`
-                : versionCheck.hasUpdate && versionCheck.latest
-                  ? <>v{currentVersion} → <span className="text-green-600 dark:text-green-400">{versionCheck.latest}</span></>
-                  : `v${currentVersion}`}
-          </button>
+          <UpdateDialog version={versionCheck} />
         </div>
         <button
           type="button"

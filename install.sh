@@ -7,7 +7,7 @@
 #   bash install.sh                 # 安装或升级到最新版（只更新 app，数据库容器不动）
 #   bash install.sh --check         # 只检查：当前版本、目标版本、将更新的服务，不做任何改动
 #   IMAGE_TAG=0.7.8 bash install.sh # 安装/切换到指定版本
-#   SERVICES="app db" bash install.sh # 同时更新数据库镜像（默认只更新 app）
+#   SERVICES="app db" bash install.sh # 同时更新数据库镜像（默认只更新 app 与更新代理）
 #   ROLLBACK=1 bash install.sh      # 回退到上一次升级前的版本
 # 自定义对外端口（默认 3000，仅改宿主机映射，容器内固定 3000）：
 #   APP_PORT=8080 bash install.sh
@@ -30,7 +30,8 @@ COMPOSE_FILE="docker-compose.yml"
 ENV_FILE=".env"
 HEALTH_URL="http://127.0.0.1:${APP_PORT:-3000}/api/health"
 HEALTH_TIMEOUT=180   # 等待应用就绪的最长秒数
-SERVICES="${SERVICES:-app}"          # 本次要更新的服务；首次安装自动改为全部
+SERVICES="${SERVICES:-app updater secrets}"   # 本次要更新的服务；首次安装自动改为全部
+                                           # updater / secrets 幂等：确保更新代理存在、密钥齐全
 KEEP_BACKUPS="${KEEP_BACKUPS:-5}"    # 备份保留份数
 STATE_DIR=".seanblog"
 PREV_TAG_FILE="$STATE_DIR/previous-tag"
@@ -137,7 +138,7 @@ else
 fi
 
 services="$SERVICES"
-[ "$first_install" -eq 1 ] && services="app db secrets"
+[ "$first_install" -eq 1 ] && services="app updater db secrets"
 
 echo ""
 log "模式：$([ "$ROLLBACK" -eq 1 ] && echo 回退 || ([ "$first_install" -eq 1 ] && echo 首次安装 || echo 升级))"
@@ -212,7 +213,11 @@ else
   warn "拉取镜像失败（可能离线或网络受限），尝试用本地已有镜像启动"
 fi
 start_started=$(date +%s)
-docker compose up -d $services
+if [ "$ROLLBACK" -eq 1 ]; then
+  docker compose up -d app
+else
+  docker compose up -d $services
+fi
 
 # --- 7. 等待应用就绪 ---
 log "等待应用就绪（最长 ${HEALTH_TIMEOUT}s）"
@@ -288,7 +293,7 @@ printf '下一步：登录后台「站点信息」设置真实域名（如 https
 printf '\n'
 printf '常用命令：\n'
 printf '  实时日志：docker compose logs -f app\n'
-printf '  升级    ：bash install.sh（只更新应用；SERVICES="app db" 可同时更新数据库镜像）\n'
+printf '  升级    ：bash install.sh 或后台侧边栏版本号 →「立即更新」（只更新应用；SERVICES="app db" 可同时更新数据库镜像）\n'
 printf '  检查    ：bash install.sh --check（不改动任何东西）\n'
 printf '  回退    ：ROLLBACK=1 bash install.sh（回到上一次升级前的版本）\n'
 printf '  备份    ：%s/（每次升级前自动备份，保留 %s 份）\n' "$BACKUP_ROOT" "$KEEP_BACKUPS"
