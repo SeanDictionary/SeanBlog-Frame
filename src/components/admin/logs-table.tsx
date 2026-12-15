@@ -3,9 +3,11 @@
 import type { OperationLogResult } from '@prisma/client'
 import Link from 'next/link'
 import type { Route } from 'next'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
-import { Badge, type BadgeTone } from '@/components/ui/badge'
+import { Badge } from '@/components/ui/badge'
+import { operationLogResultBadges } from '@/lib/status-labels'
+import { Dialog } from '@/components/ui/dialog'
 import { formatDateTime } from '@/lib/format'
 
 type LogItem = {
@@ -37,16 +39,6 @@ type LogsTableProps = {
   items: LogItem[]
 }
 
-const resultLabels = {
-  SUCCESS: '成功',
-  FAILURE: '失败',
-} satisfies Record<OperationLogResult, string>
-
-const resultBadgeTones: Record<OperationLogResult, BadgeTone> = {
-  SUCCESS: 'green',
-  FAILURE: 'red',
-}
-
 function truncate(text: string, maxLength: number) {
   if (text.length <= maxLength) return text
   return text.slice(0, maxLength) + '...'
@@ -63,40 +55,11 @@ function formatMetadata(value: unknown): string {
 }
 
 function LogDetailDialog({ log, onClose }: { log: LogItem; onClose: () => void }) {
-  const titleId = useId()
-  const closeRef = useRef<HTMLButtonElement | null>(null)
-
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    closeRef.current?.focus()
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
-
   const actorDisplay = log.actorName ?? (log.actorType === 'visitor' ? '访客' : '系统')
   const moduleAction = `${log.module}.${log.action}`
 
   return (
-    <div
-      className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      onClick={onClose}
-    >
-      <div
-        className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-lg border border-neutral-200 bg-white p-6 shadow-xl dark:border-neutral-800 dark:bg-neutral-950"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="mb-4 flex items-center justify-between gap-4">
-          <h2 id={titleId} className="text-lg font-semibold tracking-tight">操作日志详情</h2>
-          <button ref={closeRef} type="button" onClick={onClose} className="rounded-md bg-neutral-950 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:opacity-90 dark:bg-neutral-100 dark:text-neutral-950">
-            关闭
-          </button>
-        </div>
-
+    <Dialog title="操作日志详情" onClose={onClose}>
         <dl className="space-y-3 text-sm">
           <div className="grid grid-cols-[8rem_1fr] gap-2">
             <dt className="text-neutral-500">时间</dt>
@@ -105,7 +68,7 @@ function LogDetailDialog({ log, onClose }: { log: LogItem; onClose: () => void }
 
           <div className="grid grid-cols-[8rem_1fr] gap-2">
             <dt className="text-neutral-500">结果</dt>
-            <dd><Badge tone={resultBadgeTones[log.result]}>{resultLabels[log.result]}</Badge></dd>
+            <dd><Badge tone={operationLogResultBadges[log.result].tone}>{operationLogResultBadges[log.result].label}</Badge></dd>
           </div>
 
           <div className="grid grid-cols-[8rem_1fr] gap-2">
@@ -167,9 +130,8 @@ function LogDetailDialog({ log, onClose }: { log: LogItem; onClose: () => void }
               </dd>
             </div>
           )}
-        </dl>
-      </div>
-    </div>
+                </dl>
+    </Dialog>
   )
 }
 
@@ -208,7 +170,7 @@ export function LogsTable({ items }: LogsTableProps) {
                   className={`cursor-pointer transition-colors ${activeId === log.id ? 'bg-blue-50/70 dark:bg-blue-950/20' : 'hover:bg-neutral-50 dark:hover:bg-neutral-900/60'}`}
                 >
                   <td className="whitespace-nowrap py-3 pl-5 pr-4 font-mono text-xs text-neutral-500">{formatDateTime(log.createdAt)}</td>
-                  <td className="whitespace-nowrap py-3 pr-4"><Badge tone={resultBadgeTones[log.result]}>{resultLabels[log.result]}</Badge></td>
+                  <td className="whitespace-nowrap py-3 pr-4"><Badge tone={operationLogResultBadges[log.result].tone}>{operationLogResultBadges[log.result].label}</Badge></td>
                   <td className="whitespace-nowrap py-3 pr-4 font-mono text-xs text-neutral-600 dark:text-neutral-400">{moduleAction}</td>
                   <td className="whitespace-nowrap py-3 pr-4 text-xs">
                     <span>{actorDisplay}</span>

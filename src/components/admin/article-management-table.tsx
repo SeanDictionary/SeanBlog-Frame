@@ -1,5 +1,9 @@
 'use client'
 
+import { Pagination } from '@/components/pagination'
+import { articleStatusBadges } from '@/lib/status-labels'
+import { Button } from '@/components/ui/button'
+import { useConfirm } from '@/components/ui/dialog'
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import type { Route } from 'next'
 import Link from 'next/link'
@@ -46,18 +50,6 @@ type ArticleManagementTableProps = {
   initialNotice?: string | null
 }
 
-const statusLabels: Record<ArticleStatus, string> = {
-  DRAFT: '草稿',
-  PUBLISHED: '已发布',
-  ARCHIVED: '已归档',
-}
-
-const statusTone: Record<ArticleStatus, BadgeTone> = {
-  DRAFT: 'amber',
-  PUBLISHED: 'green',
-  ARCHIVED: 'neutral',
-}
-
 const defaultSortOrder: Record<SortField, 'asc' | 'desc'> = {
   title: 'asc',
   updatedAt: 'desc',
@@ -84,7 +76,7 @@ function getPageItems(current: number, total: number): Array<number | 'ellipsis'
 function statusBadges(article: ArticleRow) {
   const now = Date.now()
   const badges: Array<{ label: string; tone: BadgeTone }> = [
-    { label: statusLabels[article.status], tone: statusTone[article.status] },
+    articleStatusBadges[article.status],
   ]
   const publishedAt = article.publishedAt ? new Date(article.publishedAt).getTime() : null
 
@@ -167,6 +159,7 @@ function resolveNoticeLevel(message: string): AdminToastLevel {
 }
 
 export function ArticleManagementTable({ articles, total, page, pageSize, pageCount, filters, initialNotice }: ArticleManagementTableProps) {
+  const [confirmDialog, confirm] = useConfirm()
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -269,13 +262,13 @@ export function ArticleManagementTable({ articles, total, page, pageSize, pageCo
     delete: '删除',
   }
 
-  function runBulkAction(action: BulkAction) {
+  async function runBulkAction(action: BulkAction) {
     if (!selectedCount) {
       toast.error('请先选择文章。')
       return
     }
 
-    if (action === 'delete' && !window.confirm(`确认删除选中的 ${selectedCount} 篇文章吗？此操作不可撤销。`)) {
+    if (action === 'delete' && !(await confirm({ title: `删除选中的 ${selectedCount} 篇文章？`, message: '此操作不可撤销。', confirmLabel: '删除', danger: true }))) {
       return
     }
 
@@ -394,11 +387,11 @@ export function ArticleManagementTable({ articles, total, page, pageSize, pageCo
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={isPending || !selectedCount} onClick={() => runBulkAction('publish')} className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-neutral-700">批量发布</button>
-            <button type="button" disabled={isPending || !selectedCount} onClick={() => runBulkAction('draft')} className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-neutral-700">设为草稿</button>
-            <button type="button" disabled={isPending || !selectedCount} onClick={() => runBulkAction('archive')} className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-neutral-700">批量归档</button>
-            <button type="button" disabled={isPending || !selectedCount} onClick={() => runBulkAction('delete')} className="rounded-md border border-red-200 px-3 py-1.5 text-sm text-red-600 disabled:opacity-50 dark:border-red-900/70">批量删除</button>
-            <button type="button" disabled={isPending || !selectedCount} onClick={exportSelectedArticles} className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-neutral-700">导出 ZIP</button>
+            <Button variant="outline" size="sm" disabled={isPending || !selectedCount} onClick={() => runBulkAction('publish')}>批量发布</Button>
+            <Button variant="outline" size="sm" disabled={isPending || !selectedCount} onClick={() => runBulkAction('draft')}>设为草稿</Button>
+            <Button variant="outline" size="sm" disabled={isPending || !selectedCount} onClick={() => runBulkAction('archive')}>批量归档</Button>
+            <Button variant="danger-outline" size="sm" disabled={isPending || !selectedCount} onClick={() => runBulkAction('delete')}>批量删除</Button>
+            <Button variant="outline" size="sm" disabled={isPending || !selectedCount} onClick={exportSelectedArticles}>导出 ZIP</Button>
             <label className="cursor-pointer rounded-md border border-neutral-300 px-3 py-1.5 text-sm dark:border-neutral-700">
               导入 ZIP
               <input ref={importInputRef} type="file" accept="application/zip,.zip" className="sr-only" onChange={(event) => {
@@ -483,15 +476,7 @@ export function ArticleManagementTable({ articles, total, page, pageSize, pageCo
         )}
 
         <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-neutral-200 px-4 py-4 text-sm dark:border-neutral-800">
-          {pageItems.map((item, index) =>
-            item === 'ellipsis' ? (
-              <span key={`e-${index}`} className="px-1 text-neutral-400">…</span>
-            ) : item === page ? (
-              <span key={item} aria-current="page" className="min-w-8 rounded-md border border-neutral-950 bg-neutral-950 px-2 py-1 text-center text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-950">{item}</span>
-            ) : (
-              <Link key={item} href={pageHrefFor(item)} className="min-w-8 rounded-md border border-neutral-300 px-2 py-1 text-center transition-colors hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-900">{item}</Link>
-            ),
-          )}
+          <Pagination currentPage={page} pageCount={pageCount} hrefForPage={pageHrefFor} />
           <span className="ml-2 flex items-center gap-1.5">
             <span className="text-neutral-500">每页</span>
             <select
@@ -512,6 +497,7 @@ export function ArticleManagementTable({ articles, total, page, pageSize, pageCo
           </span>
         </div>
       </Card>
+      {confirmDialog}
     </div>
   )
 }

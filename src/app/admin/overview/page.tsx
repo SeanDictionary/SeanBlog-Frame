@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+
+import { AdminPageHeader } from '@/components/ui/page-header'
 import Link from 'next/link'
 import type { Route } from 'next'
 
@@ -46,23 +48,23 @@ export default async function AdminAnalyticsOverviewPage({ searchParams }: Admin
 
   return (
     <div className="mx-auto max-w-7xl">
-      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="mb-2 text-sm text-neutral-500">数据分析 / 总览</p>
-          <h1 className="text-3xl font-semibold tracking-tight">统计总览</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-500">左侧展示趋势、文章排行和最近访问，右侧展示关键时间段、来源地区和系统统计。</p>
-        </div>
-        <AutoSubmitForm key="overview-range-form" action="/admin/overview" className="flex items-center gap-2 text-sm">
-          {Object.entries(rawSearchParams).map(([key, value]) => (
-            key !== 'rangeDays' && key !== 'trendGranularity' && value ? <input key={key} type="hidden" name={key} value={value} /> : null
-          ))}
-          <input type="hidden" name="trendGranularity" value={data.trendGranularity} />
-          <label htmlFor="overview-range-days" className="text-neutral-500">时间范围</label>
-          <select id="overview-range-days" name="rangeDays" defaultValue={String(data.range)} className="h-9 rounded-md border border-neutral-300 bg-white px-2 dark:border-neutral-700 dark:bg-neutral-900">
-            {RANGE_DAY_OPTIONS.map((days) => <option key={days} value={days}>近 {days} 天</option>)}
-          </select>
-        </AutoSubmitForm>
-      </header>
+      <AdminPageHeader
+        title="统计总览"
+        breadcrumb="数据分析 / 总览"
+        description="左侧展示趋势、文章排行和最近访问，右侧展示关键时间段、来源地区和系统统计。"
+        actions={(
+      <AutoSubmitForm key="overview-range-form" action="/admin/overview" className="flex items-center gap-2 text-sm">
+        {Object.entries(rawSearchParams).map(([key, value]) => (
+          key !== 'rangeDays' && key !== 'trendGranularity' && value ? <input key={key} type="hidden" name={key} value={value} /> : null
+        ))}
+        <input type="hidden" name="trendGranularity" value={data.trendGranularity} />
+        <label htmlFor="overview-range-days" className="text-neutral-500">时间范围</label>
+        <select id="overview-range-days" name="rangeDays" defaultValue={String(data.range)} className="h-9 rounded-md border border-neutral-300 bg-white px-2 dark:border-neutral-700 dark:bg-neutral-900">
+          {RANGE_DAY_OPTIONS.map((days) => <option key={days} value={days}>近 {days} 天</option>)}
+        </select>
+      </AutoSubmitForm>
+        )}
+      />
 
       <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(22rem,0.9fr)]">
         <div className="min-w-0 space-y-6">

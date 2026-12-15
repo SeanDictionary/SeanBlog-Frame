@@ -1,10 +1,12 @@
 'use client'
 
+import { Button } from '@/components/ui/button'
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 
 import Link from 'next/link'
 
 import { useAdminToast } from '@/components/admin/admin-toast-provider'
+import { useConfirm } from '@/components/ui/dialog'
 import type { ArticleCommentsMode } from '@/lib/comment-settings'
 import { createSlugFromTitle } from '@/lib/content/pinyin-slug'
 import { KATEX_CDN_CSS } from '@/lib/content/math-css'
@@ -186,6 +188,7 @@ function EditorAccordionSection({ title, summary, defaultOpen = false, children 
 }
 
 export function ArticleEditor({ article, categories, tags }: ArticleEditorProps) {
+  const [confirmDialog, confirm] = useConfirm()
   const isEditing = Boolean(article?.id)
   const defaultCategoryId = categories.find((category) => category.slug === DEFAULT_CATEGORY_SLUG)?.id ?? ''
   const [form, setForm] = useState<FormState>(() => getInitialState(article, defaultCategoryId))
@@ -669,10 +672,10 @@ export function ArticleEditor({ article, categories, tags }: ArticleEditorProps)
     return [...resolvedIds]
   }
 
-  function restoreRevision(revisionId: string) {
+  async function restoreRevision(revisionId: string) {
     if (!article?.id) return
 
-    if (dirtyRef.current && !window.confirm('恢复历史版本会覆盖当前未保存正文，确认继续吗？')) {
+    if (dirtyRef.current && !(await confirm({ title: '恢复这个历史版本？', message: '将覆盖当前未保存的正文，此操作不可撤销。', confirmLabel: '恢复', danger: true }))) {
       return
     }
 
@@ -1109,13 +1112,14 @@ export function ArticleEditor({ article, categories, tags }: ArticleEditorProps)
                       <p className="font-medium">{formatMonthDayTime(revision.createdAt)}</p>
                       {revision.changeNote && <p className="mt-1 text-xs text-neutral-500">{revision.changeNote}</p>}
                     </div>
-                    <button type="button" disabled={isRevisionPending} onClick={() => restoreRevision(revision.id)} className="rounded-md border border-neutral-300 px-3 py-1.5 text-sm transition-colors hover:bg-neutral-100 disabled:opacity-60 dark:border-neutral-700 dark:hover:bg-neutral-800">恢复</button>
+                    <Button variant="outline" size="sm" disabled={isRevisionPending} onClick={() => restoreRevision(revision.id)}>恢复</Button>
                   </div>
                 ))}
               </div>
             </EditorAccordionSection>
           )}
-        </div>
+          {confirmDialog}
+    </div>
       </aside>
     </form>
   )

@@ -3,7 +3,9 @@
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { ChevronDown, ChevronRight } from 'lucide-react'
+import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
+import { Dialog, useConfirm } from '@/components/ui/dialog'
 import { Switch } from '@/components/ui/switch'
 import { CalloutCssEditor } from '@/components/admin/callout-css-editor'
 import { useAdminToast } from '@/components/admin/admin-toast-provider'
@@ -73,6 +75,7 @@ function buildLiveValues(schema: SettingsSchema, saved: Record<string, unknown>)
 }
 
 export function ThemesManager({ initialSettings, availableThemes, calloutPreset, activeThemeSlug, themeSettings }: ThemesManagerProps) {
+  const [confirmDialog, confirm] = useConfirm()
   const router = useRouter()
   const toast = useAdminToast()
   const fileInputRef = useRef<HTMLInputElement>(null)
@@ -147,11 +150,11 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
   }
 
   /** 点击非当前主题的卡片切换主题，确认后生效，避免误触。 */
-  function switchThemeByCardClick(event: React.MouseEvent, theme: ThemePackageSummary) {
+  async function switchThemeByCardClick(event: React.MouseEvent, theme: ThemePackageSummary) {
     // 卡片内按钮 / 链接 / 控件的点击不触发切换
     if ((event.target as HTMLElement).closest('button, a, input, select, textarea, label')) return
     if (isPending || theme.slug === activeTheme) return
-    if (!window.confirm(`切换到主题「${theme.name}」？前台将立即使用该主题。`)) return
+    if (!(await confirm({ title: `切换到主题「${theme.name}」？`, message: '前台将立即使用该主题。', confirmLabel: '切换' }))) return
     saveSetting('activeTheme', theme.slug)
   }
 
@@ -428,8 +431,8 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
     window.location.href = `/api/admin/themes/${encodeURIComponent(theme.slug)}${query}`
   }
 
-  function deleteTheme(theme: ThemePackageSummary) {
-    if (!window.confirm(`确认删除主题包 ${theme.name} 吗？`)) return
+  async function deleteTheme(theme: ThemePackageSummary) {
+    if (!(await confirm({ title: `删除主题包 ${theme.name}？`, confirmLabel: '删除', danger: true }))) return
 
     startTransition(async () => {
       
@@ -451,7 +454,7 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
       <Card padding="lg">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div><h2 className="font-semibold">主题包库</h2><p className="mt-1 text-sm text-neutral-500">导入、预览、启用、导出和卸载第三方主题包。主题必须包含 theme.yaml、模板、部件和资源目录。</p></div>
-          <button type="button" disabled={isPending} onClick={startInstall} className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium transition-colors hover:bg-neutral-100 disabled:opacity-60 dark:border-neutral-700 dark:hover:bg-neutral-800"><i className="fa-solid fa-upload mr-2 text-xs" />导入主题包</button>
+          <Button variant="outline" size="md" disabled={isPending} onClick={startInstall}><i className="fa-solid fa-upload mr-2 text-xs" />导入主题包</Button>
           <input ref={fileInputRef} type="file" accept=".zip,application/zip" className="hidden" onChange={handleImportFile} />
         </div>
         <div className="mt-6 grid gap-4 md:grid-cols-3">
@@ -481,13 +484,13 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
                     {theme.slug !== 'seanblog-default' &&
                     <>
                       {theme.updateUrl && (updateChecks[theme.slug]?.hasUpdate
-                        ? <button type="button" disabled={isPending || !!updatingSlug} onClick={() => performUpdate(theme, updateChecks[theme.slug]!)} className="rounded bg-blue-600 px-2 py-1 text-white disabled:opacity-60 dark:bg-blue-500">{updatingSlug === theme.slug ? '更新中…' : '在线更新'}</button>
-                        : <button type="button" disabled={isPending || !!checkingSlug} onClick={() => checkUpdate(theme)} className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700">{checkingSlug === theme.slug ? '检查中…' : '检查更新'}</button>)}
-                      <button type="button" disabled={isPending} onClick={() => startUpdate(theme)} className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700" title="上传新版主题包覆盖当前版本">上传更新</button>
-                      <button type="button" onClick={() => { setIncludeSettingsOnExport(false); setExportTarget(theme) }} className="rounded border border-neutral-300 px-2 py-1 dark:border-neutral-700">导出</button>
+                        ? <Button variant="primary" size="xs" disabled={isPending || !!updatingSlug} onClick={() => performUpdate(theme, updateChecks[theme.slug]!)}>{updatingSlug === theme.slug ? '更新中…' : '在线更新'}</Button>
+                        : <Button variant="outline" size="xs" disabled={isPending || !!checkingSlug} onClick={() => checkUpdate(theme)}>{checkingSlug === theme.slug ? '检查中…' : '检查更新'}</Button>)}
+                      <Button variant="outline" size="xs" disabled={isPending} onClick={() => startUpdate(theme)} title="上传新版主题包覆盖当前版本">上传更新</Button>
+                      <Button variant="outline" size="xs" onClick={() => { setIncludeSettingsOnExport(false); setExportTarget(theme) }}>导出</Button>
                     </>}
                     {theme.slug !== 'seanblog-default' &&
-                      <button type="button" disabled={isPending || theme.slug === activeTheme} onClick={() => deleteTheme(theme)} className="rounded border border-red-200 px-2 py-1 text-red-600 disabled:opacity-50 dark:border-red-900/60">卸载</button>
+                      <Button variant="danger-outline" size="xs" disabled={isPending || theme.slug === activeTheme} onClick={() => deleteTheme(theme)}>卸载</Button>
                     }
                   </div>
               </div>
@@ -506,7 +509,7 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
                 <p className="mt-1 text-sm text-neutral-500">主题变量和提示框样式，随主题切换。</p>
               </div>
               {Object.keys(activeThemePackage.settingsSchema).length > 0 && (
-                <button type="submit" form="theme-settings-form" disabled={isPending} className="rounded-md bg-neutral-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-950">{isPending ? '保存中…' : '保存主题设置'}</button>
+                <Button variant="dark" size="md" form="theme-settings-form" disabled={isPending} type="submit">{isPending ? '保存中…' : '保存主题设置'}</Button>
               )}
             </div>
           </div>
@@ -575,79 +578,86 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
       )}
 
       {exportTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="export-theme-title">
-          <div className="w-full max-w-md rounded-xl border border-neutral-200 bg-white p-6 shadow-xl dark:border-neutral-800 dark:bg-neutral-950">
-            <h2 id="export-theme-title" className="text-lg font-semibold">导出 {exportTarget.name}</h2>
-            <p className="mt-2 text-sm leading-6 text-neutral-500">选择是否将当前主题的全量有效设置一并导出。</p>
-            <div className="mt-5 space-y-3">
-              <label className="flex cursor-pointer gap-3 rounded-md border border-neutral-200 p-3 dark:border-neutral-800">
-                <input type="radio" name="export-settings-mode" checked={!includeSettingsOnExport} onChange={() => setIncludeSettingsOnExport(false)} />
-                <span><strong className="block text-sm font-medium">仅导出主题文件</strong><span className="mt-1 block text-xs text-neutral-500">适合发布和分享主题，不包含站点个性化设置。</span></span>
-              </label>
-              <label className="flex cursor-pointer gap-3 rounded-md border border-neutral-200 p-3 dark:border-neutral-800">
-                <input type="radio" name="export-settings-mode" checked={includeSettingsOnExport} onChange={() => setIncludeSettingsOnExport(true)} />
-                <span><strong className="block text-sm font-medium">主题文件 + 全量设置</strong><span className="mt-1 block text-xs text-neutral-500">适合备份和迁移，包含当前生效的完整设置快照。</span></span>
-              </label>
-            </div>
-            <div className="mt-6 flex justify-end gap-2">
-              <button type="button" onClick={() => setExportTarget(null)} className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium dark:border-neutral-700">取消</button>
-              <button type="button" onClick={() => exportTheme(exportTarget, includeSettingsOnExport)} className="rounded-md bg-neutral-950 px-4 py-2 text-sm font-medium text-white dark:bg-neutral-100 dark:text-neutral-950">开始导出</button>
-            </div>
+        <Dialog
+          title={`导出 ${exportTarget.name}`}
+          description="选择是否将当前主题的全量设置一并导出。"
+          onClose={() => setExportTarget(null)}
+          footer={(
+            <>
+              <Button variant="outline" onClick={() => setExportTarget(null)}>取消</Button>
+              <Button variant="dark" onClick={() => exportTheme(exportTarget, includeSettingsOnExport)}>{isPending ? '导出中…' : '导出'}</Button>
+            </>
+          )}
+        >
+          <div className="space-y-3">
+            <label className="flex cursor-pointer gap-3 rounded-md border border-neutral-200 p-3 dark:border-neutral-800">
+              <input type="radio" name="export-settings-mode" checked={!includeSettingsOnExport} onChange={() => setIncludeSettingsOnExport(false)} />
+              <span><strong className="block text-sm font-medium">仅导出主题文件</strong><span className="mt-1 block text-xs text-neutral-500">适合发布和分享主题，不包含站点个性化设置。</span></span>
+            </label>
+            <label className="flex cursor-pointer gap-3 rounded-md border border-neutral-200 p-3 dark:border-neutral-800">
+              <input type="radio" name="export-settings-mode" checked={includeSettingsOnExport} onChange={() => setIncludeSettingsOnExport(true)} />
+              <span><strong className="block text-sm font-medium">主题文件 + 全量设置</strong><span className="mt-1 block text-xs text-neutral-500">适合备份和迁移，包含当前生效的全部主题设置。</span></span>
+            </label>
           </div>
-        </div>
+        </Dialog>
       )}
       {onlineUpdateTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="online-update-title">
-          <div className="w-full max-w-md rounded-xl border border-neutral-200 bg-white p-6 shadow-xl dark:border-neutral-800 dark:bg-neutral-950">
-            <h2 id="online-update-title" className="text-lg font-semibold">在线更新 {onlineUpdateTarget.theme.name}</h2>
-            <p className="mt-2 text-sm text-neutral-500">
-              版本：
-              <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 font-mono text-xs font-medium text-amber-700 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300">v{onlineUpdateTarget.theme.version}</span>
-              <i className="fa-solid fa-arrow-right mx-2 text-xs text-neutral-400" aria-hidden="true" />
-              <span className="rounded-full border border-blue-300 bg-blue-50 px-2 py-0.5 font-mono text-xs font-medium text-blue-700 dark:border-blue-700 dark:bg-blue-950/40 dark:text-blue-300">v{onlineUpdateTarget.check.latest}</span>
-            </p>
-            <p className="mt-3 text-sm leading-6 text-neutral-500">将从主题声明的更新源下载新版主题包，校验完整性后覆盖当前版本。后台已保存的主题个性化设置会保留。</p>
-            {onlineUpdateTarget.check.changelog && (
-              <a href={onlineUpdateTarget.check.changelog} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm text-blue-600 hover:underline dark:text-blue-300">查看更新说明 <i className="fa-solid fa-arrow-up-right-from-square ml-1 text-[0.625rem]" aria-hidden="true" /></a>
-            )}
-            <div className="mt-6 flex justify-end gap-2">
-              <button type="button" onClick={() => setOnlineUpdateTarget(null)} className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium dark:border-neutral-700">取消</button>
-              <button type="button" disabled={isPending} onClick={confirmOnlineUpdate} className="rounded-md bg-neutral-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-950">{isPending ? '更新中…' : '开始更新'}</button>
-            </div>
-          </div>
-        </div>
+        <Dialog
+          title={`在线更新 ${onlineUpdateTarget.theme.name}`}
+          onClose={() => setOnlineUpdateTarget(null)}
+          footer={(
+            <>
+              <Button variant="outline" onClick={() => setOnlineUpdateTarget(null)}>取消</Button>
+              <Button variant="dark" disabled={isPending} onClick={confirmOnlineUpdate}>{isPending ? '更新中…' : '开始更新'}</Button>
+            </>
+          )}
+        >
+          <p className="text-sm text-neutral-500">
+            版本：
+            <span className="rounded-full border border-amber-300 bg-amber-50 px-2 py-0.5 font-mono text-xs font-medium text-amber-700 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-300">v{onlineUpdateTarget.theme.version}</span>
+            <i className="fa-solid fa-arrow-right mx-2 text-xs text-neutral-400" aria-hidden="true" />
+            <span className="rounded-full border border-blue-300 bg-blue-50 px-2 py-0.5 font-mono text-xs font-medium text-blue-700 dark:border-blue-700 dark:bg-blue-950/40 dark:text-blue-300">v{onlineUpdateTarget.check.latest}</span>
+          </p>
+          <p className="mt-3 text-sm leading-6 text-neutral-500">将从主题声明的更新源下载新版主题包，校验完整性后覆盖当前版本。后台已保存的主题个性化设置会保留。</p>
+          {onlineUpdateTarget.check.changelog && (
+            <a href={onlineUpdateTarget.check.changelog} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-sm text-blue-600 hover:underline dark:text-blue-300">查看更新说明 <i className="fa-solid fa-arrow-up-right-from-square ml-1 text-[0.625rem]" aria-hidden="true" /></a>
+          )}
+        </Dialog>
       )}
       {pendingImportFile && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true" aria-labelledby="import-theme-title">
-          <div className="w-full max-w-md rounded-xl border border-neutral-200 bg-white p-6 shadow-xl dark:border-neutral-800 dark:bg-neutral-950">
-            <h2 id="import-theme-title" className="text-lg font-semibold">{importMode === 'update' ? `更新主题包 ${updateTarget?.name ?? ''}` : '导入主题包'}</h2>
-            <p className="mt-2 truncate text-sm text-neutral-500">文件：{pendingImportFile.name}</p>
-            <p className="mt-2 text-sm leading-6 text-neutral-500">
-              {importMode === 'update'
-                ? '将覆盖当前同 slug 主题的文件。当前主题自定义设置默认保留；若包内含 theme-settings.json，可按下方选择处理。'
-                : '若主题包包含 theme-settings.json，请选择设置处理方式。'}
-            </p>
-            <div className="mt-5 space-y-3">
-              <label className="flex cursor-pointer gap-3 rounded-md border border-neutral-200 p-3 dark:border-neutral-800">
-                <input type="radio" name="import-settings-mode" value="ignore" checked={importSettingsMode === 'ignore'} onChange={() => setImportSettingsMode('ignore')} />
-                <span><strong className="block text-sm font-medium">仅导入主题文件</strong><span className="mt-1 block text-xs text-neutral-500">忽略包内设置，{importMode === 'update' ? '保留当前主题配置。' : '使用当前配置或主题默认值。'}</span></span>
-              </label>
-              <label className="flex cursor-pointer gap-3 rounded-md border border-neutral-200 p-3 dark:border-neutral-800">
-                <input type="radio" name="import-settings-mode" value="preserve" checked={importSettingsMode === 'preserve'} onChange={() => setImportSettingsMode('preserve')} />
-                <span><strong className="block text-sm font-medium">无当前配置时导入（推荐）</strong><span className="mt-1 block text-xs text-neutral-500">已有当前配置则保留；没有配置才恢复包内设置。</span></span>
-              </label>
-              <label className="flex cursor-pointer gap-3 rounded-md border border-red-200 p-3 dark:border-red-900/60">
-                <input type="radio" name="import-settings-mode" value="restore" checked={importSettingsMode === 'restore'} onChange={() => setImportSettingsMode('restore')} />
-                <span><strong className="block text-sm font-medium">恢复并覆盖当前配置</strong><span className="mt-1 block text-xs text-red-600 dark:text-red-400">会覆盖当前主题的用户设置，包括自定义 CSS。</span></span>
-              </label>
-            </div>
-            <div className="mt-6 flex justify-end gap-2">
-              <button type="button" onClick={() => { setPendingImportFile(null); if (fileInputRef.current) fileInputRef.current.value = '' }} className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium dark:border-neutral-700">取消</button>
-              <button type="button" disabled={isPending} onClick={confirmImport} className="rounded-md bg-neutral-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-950">{isPending ? (importMode === 'update' ? '更新中…' : '导入中…') : (importMode === 'update' ? '开始更新' : '开始导入')}</button>
-            </div>
+        <Dialog
+          title={importMode === 'update' ? `更新主题包 ${updateTarget?.name ?? ''}` : '导入主题包'}
+          description={<>文件：{pendingImportFile.name}</>}
+          onClose={() => { setPendingImportFile(null); if (fileInputRef.current) fileInputRef.current.value = '' }}
+          footer={(
+            <>
+              <Button variant="outline" onClick={() => { setPendingImportFile(null); if (fileInputRef.current) fileInputRef.current.value = '' }}>取消</Button>
+              <Button variant="dark" disabled={isPending} onClick={confirmImport}>{isPending ? (importMode === 'update' ? '更新中…' : '导入中…') : (importMode === 'update' ? '开始更新' : '开始导入')}</Button>
+            </>
+          )}
+        >
+          <p className="text-sm leading-6 text-neutral-500">
+            {importMode === 'update'
+              ? '将覆盖当前同 slug 主题的文件。当前主题自定义设置默认保留；若包内含 theme-settings.json，可按下方选择处理。'
+              : '若主题包包含 theme-settings.json，请选择设置处理方式。'}
+          </p>
+          <div className="mt-4 space-y-3">
+            <label className="flex cursor-pointer gap-3 rounded-md border border-neutral-200 p-3 dark:border-neutral-800">
+              <input type="radio" name="import-settings-mode" value="ignore" checked={importSettingsMode === 'ignore'} onChange={() => setImportSettingsMode('ignore')} />
+              <span><strong className="block text-sm font-medium">仅导入主题文件</strong><span className="mt-1 block text-xs text-neutral-500">忽略包内设置，{importMode === 'update' ? '保留当前主题配置。' : '使用当前配置或主题默认值。'}</span></span>
+            </label>
+            <label className="flex cursor-pointer gap-3 rounded-md border border-neutral-200 p-3 dark:border-neutral-800">
+              <input type="radio" name="import-settings-mode" value="preserve" checked={importSettingsMode === 'preserve'} onChange={() => setImportSettingsMode('preserve')} />
+              <span><strong className="block text-sm font-medium">无当前配置时导入（推荐）</strong><span className="mt-1 block text-xs text-neutral-500">已有当前配置则保留；没有配置才恢复包内设置。</span></span>
+            </label>
+            <label className="flex cursor-pointer gap-3 rounded-md border border-red-200 p-3 dark:border-red-900/60">
+              <input type="radio" name="import-settings-mode" value="restore" checked={importSettingsMode === 'restore'} onChange={() => setImportSettingsMode('restore')} />
+              <span><strong className="block text-sm font-medium">恢复并覆盖当前配置</strong><span className="mt-1 block text-xs text-red-600 dark:text-red-400">会覆盖当前主题的用户设置，包括自定义 CSS。</span></span>
+            </label>
           </div>
-        </div>
+        </Dialog>
       )}
+      {confirmDialog}
     </div>
   )
 }
@@ -848,7 +858,7 @@ function ListField({ item, value, onChange }: { item: ThemeSettingSchemaItem; va
         </div>
       ))}
       <div className="flex items-center gap-3">
-        <button type="button" onClick={addRow} className="rounded-md border border-neutral-300 px-3 py-1 text-xs font-medium text-neutral-700 hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-300 dark:hover:bg-neutral-800">+ 添加一行</button>
+        <Button variant="outline" size="xs" onClick={addRow}>+ 添加一行</Button>
         <span className="text-xs text-neutral-400">共 {entries.length} 条</span>
       </div>
     </div>

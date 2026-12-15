@@ -8,15 +8,10 @@ import { Card, CardHeader } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { getPrisma } from '@/lib/prisma'
 import { getSiteSettingsMap } from '@/lib/services/setting-service'
+import { Badge } from '@/components/ui/badge'
+import { commentStatusBadges } from '@/lib/status-labels'
 
 const SITE_ANALYTICS_RANGE_DAYS = 30
-
-const COMMENT_STATUS_BADGES = {
-  APPROVED: { label: '已通过', className: 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300' },
-  PENDING: { label: '待审核', className: 'bg-amber-100 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' },
-  SPAM: { label: '垃圾', className: 'bg-red-100 text-red-700 dark:bg-red-900/40 dark:text-red-300' },
-  TRASHED: { label: '已删除', className: 'bg-neutral-200 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300' },
-} as const
 
 type StatColor = { bg: string; text: string }
 
@@ -351,17 +346,14 @@ export default async function AdminDashboardPage() {
           {recentCommentsRaw.length > 0 ? (
             <ul className="space-y-2">
               {recentCommentsRaw.map((comment) => {
-                const badge = COMMENT_STATUS_BADGES[comment.status] ?? { label: comment.status, className: 'bg-neutral-200 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300' }
-                return (
+                                return (
                   <li key={comment.id}>
                     <Link
                       href="/admin/comments"
                       className="block rounded-lg px-2 py-1 -mx-2 transition-colors hover:bg-neutral-50 dark:hover:bg-neutral-900"
                     >
                       <div className="flex items-center gap-2">
-                        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[0.625rem] font-medium ${badge.className}`}>
-                          {badge.label}
-                        </span>
+                        <Badge tone={commentStatusBadges[comment.status]?.tone ?? 'neutral'} className="text-[0.625rem]">{commentStatusBadges[comment.status]?.label ?? comment.status}</Badge>
                         <span className="min-w-0 truncate text-sm font-medium text-neutral-700 dark:text-neutral-200">
                           {comment.content}
                         </span>

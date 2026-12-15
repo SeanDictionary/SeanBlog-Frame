@@ -1,10 +1,15 @@
 import type { Metadata } from 'next'
+
+import { AdminPageHeader } from '@/components/ui/page-header'
+
+import { Pagination } from '@/components/pagination'
 import Link from 'next/link'
 import type { Route } from 'next'
 
 import { AutoSubmitForm } from '@/components/common/auto-submit-form'
 import { Card, CardHeader } from '@/components/ui/card'
-import { ExportCsvButton, LinkButton, buildExportHref } from '@/components/ui/empty-state'
+import { ExportCsvButton, buildExportHref } from '@/components/ui/empty-state'
+import { LinkButton } from '@/components/ui/button'
 import { formatDateTimeShort, formatDurationShort } from '@/lib/format'
 import { getVisitors } from '@/lib/services/analytics-service'
 import { paginationQuerySchema } from '@/lib/validations/cms'
@@ -49,18 +54,17 @@ export default async function VisitorListPage({
   const endValue = rawSearchParams.end ?? ''
   const page = result.meta.page
   const pageCount = Math.max(1, result.meta.pageCount)
-  const pageItems = getPageItems(page, pageCount)
 
   return (
     <div className="mx-auto max-w-7xl">
-      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="mb-2 text-sm text-neutral-500">数据分析 / 访客记录</p>
-          <h1 className="text-3xl font-semibold tracking-tight">访客记录</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-500">显示有史以来的访客记录，可按时间范围导出 CSV。</p>
-        </div>
-        <ExportCsvButton href={buildExportHref('/api/admin/analytics/visitors/export', rawSearchParams)} />
-      </header>
+      <AdminPageHeader
+        title="访客记录"
+        breadcrumb="数据分析 / 访客记录"
+        description="显示有史以来的访客记录，可按时间范围导出 CSV。"
+        actions={(
+      <ExportCsvButton href={buildExportHref('/api/admin/analytics/visitors/export', rawSearchParams)} />
+        )}
+      />
 
       <Card>
         <CardHeader
@@ -115,15 +119,7 @@ export default async function VisitorListPage({
         </div>
 
         <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-          {pageItems.map((item, index) =>
-            item === 'ellipsis' ? (
-              <span key={`e-${index}`} className="px-1 text-neutral-400">…</span>
-            ) : item === page ? (
-              <span key={item} aria-current="page" className="min-w-8 rounded-md border border-neutral-950 bg-neutral-950 px-2 py-1 text-center text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-950">{item}</span>
-            ) : (
-              <a key={item} href={buildPageHref(rawSearchParams, item)} className="min-w-8 rounded-md border border-neutral-300 px-2 py-1 text-center transition-colors hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-900">{item}</a>
-            ),
-          )}
+          <Pagination currentPage={page} pageCount={pageCount} hrefForPage={(p) => buildPageHref(rawSearchParams, p) as Route} />
           <AutoSubmitForm action="/admin/visitors" className="ml-2 flex items-center gap-1.5">
             <input type="hidden" name="start" value={startValue} />
             <input type="hidden" name="end" value={endValue} />

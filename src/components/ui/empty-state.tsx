@@ -43,20 +43,3 @@ export function buildExportHref(basePath: string, params: Record<string, string 
   return `${basePath}${query ? `?${query}` : ''}`
 }
 
-type LinkButtonProps = {
-  href: string
-  children: ReactNode
-  className?: string
-}
-
-/** Secondary outline-style link used for cross-navigation between admin pages. */
-export function LinkButton({ href, children, className = '' }: LinkButtonProps) {
-  return (
-    <a
-      href={href}
-      className={`rounded-md border border-neutral-300 px-4 py-2 text-sm transition-colors hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-900 ${className}`}
-    >
-      {children}
-    </a>
-  )
-}

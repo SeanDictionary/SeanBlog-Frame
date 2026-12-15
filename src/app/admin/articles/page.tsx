@@ -1,6 +1,8 @@
 import Link from 'next/link'
 import type { Metadata } from 'next'
 
+import { AdminPageHeader } from '@/components/ui/page-header'
+
 import { ArticleManagementTable } from '@/components/admin/article-management-table'
 import { listAdminArticles } from '@/lib/services/article-service'
 import { articleListQuerySchema } from '@/lib/validations/cms'
@@ -59,16 +61,16 @@ export default async function AdminArticlesPage({
 
   return (
     <div className="mx-auto max-w-7xl">
-      <header className="mb-8 flex items-end justify-between gap-4">
-        <div>
-          <p className="mb-2 text-sm text-neutral-500">内容管理</p>
-          <h1 className="text-3xl font-semibold tracking-tight">文章</h1>
-        </div>
-        <Link href="/admin/articles/new" className="rounded-md bg-neutral-950 px-4 py-2 text-sm font-medium text-white dark:bg-neutral-100 dark:text-neutral-950">
-          <i className="fa-solid fa-plus mr-2 text-xs" aria-hidden="true" />
-          新建文章
-        </Link>
-      </header>
+      <AdminPageHeader
+        title="文章"
+        breadcrumb="内容管理"
+        actions={(
+      <Link href="/admin/articles/new" className="rounded-md bg-neutral-950 px-4 py-2 text-sm font-medium text-white dark:bg-neutral-100 dark:text-neutral-950">
+        <i className="fa-solid fa-plus mr-2 text-xs" aria-hidden="true" />
+        新建文章
+      </Link>
+        )}
+      />
 
       <ArticleManagementTable
         articles={result.items.map(serializeArticle)}

@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+
+import { AdminPageHeader } from '@/components/ui/page-header'
 import { TaxonomyManager } from '@/components/admin/taxonomy-manager'
 import { listCategories } from '@/lib/services/category-service'
 export const metadata: Metadata = {
@@ -11,10 +13,7 @@ export default async function AdminCategoriesPage() {
 
   return (
     <div className="mx-auto max-w-7xl">
-      <header className="mb-8">
-        <p className="mb-2 text-sm text-neutral-500">分类标签</p>
-        <h1 className="text-3xl font-semibold tracking-tight">分类管理</h1>
-      </header>
+      <AdminPageHeader title="分类管理" breadcrumb="分类标签" />
       <TaxonomyManager type="categories" initialItems={categories} />
     </div>
   )

@@ -2,9 +2,11 @@
 
 import type { Route } from 'next'
 import Link from 'next/link'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { ExternalLink } from '@/components/common/external-link'
+import { Badge } from '@/components/ui/badge'
+import { Dialog } from '@/components/ui/dialog'
 import { FieldStatsDialog, buildRangeLabel } from '@/components/admin/field-stats-dialog'
 import type { AnalyticsStatsField, AnalyticsVisitRecord } from '@/lib/services/analytics-service'
 
@@ -63,18 +65,6 @@ function toDetailParts(
 }
 
 function VisitDetailDialog({ visit, onClose }: { visit: AnalyticsVisitRecord; onClose: () => void }) {
-  const titleId = useId()
-  const closeRef = useRef<HTMLButtonElement | null>(null)
-
-  useEffect(() => {
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    closeRef.current?.focus()
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [onClose])
-
   const fingerprint = toDetailParts(visit.browserFingerprint, FINGERPRINT_LABELS)
   const hardware = toDetailParts(visit.hardware, HARDWARE_LABELS, (key, val) => key === 'memory' ? `${val} GB` : `${val}`)
   const fieldClass = 'grid grid-cols-[8rem_1fr] gap-2 py-2.5 border-b border-neutral-100 dark:border-neutral-900'
@@ -82,24 +72,7 @@ function VisitDetailDialog({ visit, onClose }: { visit: AnalyticsVisitRecord; on
   const valueClass = 'min-w-0 break-all text-sm text-neutral-800 dark:text-neutral-100'
 
   return (
-    <div
-      className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby={titleId}
-      onClick={onClose}
-    >
-      <div
-        className="max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-lg border border-neutral-200 bg-white p-6 shadow-xl dark:border-neutral-800 dark:bg-neutral-950"
-        onClick={(event) => event.stopPropagation()}
-      >
-        <div className="mb-3 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-2">
-            <h2 id={titleId} className="text-lg font-semibold tracking-tight">访问详情</h2>
-            {visit.isBot && <span className="rounded bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-700 dark:bg-amber-900/40 dark:text-amber-300">爬虫访问</span>}
-          </div>
-          <button ref={closeRef} type="button" onClick={onClose} className="rounded-md bg-neutral-950 px-3 py-1.5 text-xs font-medium text-white transition-colors hover:opacity-90 dark:bg-neutral-100 dark:text-neutral-950">关闭</button>
-        </div>
+    <Dialog title={<span className="flex items-center gap-2">访问详情{visit.isBot && <Badge tone="amber">爬虫访问</Badge>}</span>} onClose={onClose} maxWidth="lg">
         <dl className="divide-y divide-neutral-100 dark:divide-neutral-900">
           <div className={fieldClass}><dt className={labelClass}>访问时间</dt><dd className={valueClass}>{formatDateTime(visit.createdAt)}</dd></div>
           <div className={fieldClass}><dt className={labelClass}>访问时长</dt><dd className={valueClass}>{formatDurationFull(visit.durationSeconds)}</dd></div>
@@ -115,8 +88,7 @@ function VisitDetailDialog({ visit, onClose }: { visit: AnalyticsVisitRecord; on
           <div className={fieldClass}><dt className={labelClass}>浏览器指纹</dt><dd className={valueClass}>{fingerprint ? <ul className="space-y-0.5">{fingerprint.map((part) => <li key={part.label} className="flex justify-between gap-3"><span className="text-neutral-500">{part.label}</span><span className="font-mono">{part.value}</span></li>)}</ul> : <span>未采集</span>}</dd></div>
           <div className={fieldClass}><dt className={labelClass}>硬件信息</dt><dd className={valueClass}>{hardware ? <ul className="space-y-0.5">{hardware.map((part) => <li key={part.label} className="flex justify-between gap-3"><span className="text-neutral-500">{part.label}</span><span className="font-mono">{part.value}</span></li>)}</ul> : <span>未采集</span>}</dd></div>
         </dl>
-      </div>
-    </div>
+    </Dialog>
   )
 }
 

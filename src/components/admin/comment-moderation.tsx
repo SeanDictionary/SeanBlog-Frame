@@ -1,5 +1,6 @@
 'use client'
 
+import { useConfirm } from '@/components/ui/dialog'
 import { useEffect, useState, useTransition } from 'react'
 
 import { useAdminToast } from '@/components/admin/admin-toast-provider'
@@ -47,6 +48,7 @@ const bulkActions: Array<{ status: BulkAction; label: string; confirm?: string }
 ]
 
 export function CommentModeration({ initialComments, emptyMessage = '当前没有评论。' }: CommentModerationProps) {
+  const [confirmDialog, confirm] = useConfirm()
   const [comments, setComments] = useState(initialComments)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [activeAction, setActiveAction] = useState<{ id: string; action: CommentAction } | null>(null)
@@ -100,11 +102,11 @@ export function CommentModeration({ initialComments, emptyMessage = '当前没�
     })
   }
 
-  function updateSelected(status: BulkAction) {
+  async function updateSelected(status: BulkAction) {
     if (selectedIds.length === 0) return
 
     const action = bulkActions.find((item) => item.status === status)
-    if (action?.confirm && !window.confirm(action.confirm)) return
+    if (action?.confirm && !(await confirm({ title: action.confirm, confirmLabel: action.label.replace('批量', ''), danger: status === 'DELETE' }))) return
 
     const ids = [...selectedIds]
     setActiveBulkAction(status)
@@ -212,6 +214,7 @@ export function CommentModeration({ initialComments, emptyMessage = '当前没�
           </div>
         </Card>
       ) : <EmptyState>{emptyMessage}</EmptyState>}
+      {confirmDialog}
     </div>
   )
 }

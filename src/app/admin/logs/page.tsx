@@ -1,5 +1,11 @@
 import type { Metadata } from 'next'
+
+import { AdminPageHeader } from '@/components/ui/page-header'
+
+import { Button } from '@/components/ui/button'
 import type { OperationLogResult } from '@prisma/client'
+
+import { operationLogResultBadges } from '@/lib/status-labels'
 
 import { Badge, type BadgeTone } from '@/components/ui/badge'
 import { Card, CardHeader } from '@/components/ui/card'
@@ -15,16 +21,6 @@ export const metadata: Metadata = {
 
 type AdminLogsPageProps = {
   searchParams: Promise<Record<string, string | undefined>>
-}
-
-const resultLabels = {
-  SUCCESS: '成功',
-  FAILURE: '失败',
-} satisfies Record<OperationLogResult, string>
-
-const resultBadgeTones: Record<OperationLogResult, BadgeTone> = {
-  SUCCESS: 'green',
-  FAILURE: 'red',
 }
 
 function buildHref(params: Record<string, string | undefined>, overrides: Record<string, string | null>) {
@@ -51,20 +47,20 @@ export default async function AdminLogsPage({ searchParams }: AdminLogsPageProps
 
   return (
     <div className="mx-auto max-w-7xl">
-      <header className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="mb-2 text-sm text-neutral-500">后台管理 / 操作记录</p>
-          <h1 className="text-3xl font-semibold tracking-tight">操作日志</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-neutral-500">记录前后台关键写操作的时间、操作人、内容、结果和错误信息，支持筛选与 CSV 导出。</p>
-        </div>
-        <ExportCsvButton href={buildExportHref('/api/admin/logs/export', rawSearchParams)} />
-      </header>
+      <AdminPageHeader
+        title="操作日志"
+        breadcrumb="后台管理 / 操作记录"
+        description="记录前后台关键写操作的时间、操作人、内容、结果和错误信息，支持筛选与 CSV 导出。"
+        actions={(
+      <ExportCsvButton href={buildExportHref('/api/admin/logs/export', rawSearchParams)} />
+        )}
+      />
 
       <form action="/admin/logs" className="mb-6 grid gap-3 rounded-lg border border-neutral-200 bg-white p-4 text-sm dark:border-neutral-800 dark:bg-neutral-950 md:grid-cols-[minmax(0,1.4fr)_minmax(0,0.8fr)_minmax(0,0.8fr)_auto]">
         <label className="grid gap-1.5">关键词<input name="q" defaultValue={query.q ?? ''} placeholder="搜索操作、对象、错误信息" className="h-10 rounded-md border border-neutral-300 bg-white px-3 dark:border-neutral-700 dark:bg-neutral-900" /></label>
         <label className="grid gap-1.5">模块<input name="module" defaultValue={query.module ?? ''} placeholder="article / comment" className="h-10 rounded-md border border-neutral-300 bg-white px-3 dark:border-neutral-700 dark:bg-neutral-900" /></label>
         <label className="grid gap-1.5">结果<select name="result" defaultValue={query.result ?? ''} className="h-10 rounded-md border border-neutral-300 bg-white px-3 dark:border-neutral-700 dark:bg-neutral-900"><option value="">全部</option><option value="SUCCESS">成功</option><option value="FAILURE">失败</option></select></label>
-        <div className="flex items-end"><button className="rounded-md bg-neutral-950 px-4 py-2 font-medium text-white dark:bg-neutral-100 dark:text-neutral-950">应用</button></div>
+        <div className="flex items-end"><Button variant="dark" size="md">应用</Button></div>
       </form>
 
       <Card>

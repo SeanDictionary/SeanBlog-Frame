@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from '@/components/ui/button'
 import Prism from 'prismjs'
 import 'prismjs/components/prism-css'
 import 'prismjs/themes/prism.min.css'
@@ -57,21 +58,12 @@ export function CalloutCssEditor({ initialValue, onSave, onReset, presetValue }:
           <p className="mt-1 text-sm text-neutral-500">当前主题的提示框样式。</p>
         </div>
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => canSave && onSave(code)}
-            disabled={!canSave}
-            className="rounded-md bg-neutral-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-40 dark:bg-neutral-100 dark:text-neutral-950"
-          >
+          <Button variant="dark" size="md" onClick={() => canSave && onSave(code)} disabled={!canSave}>
             {checking ? '检查语法...' : '保存CSS样式'}
-          </button>
-          <button
-            type="button"
-            onClick={() => { setCode(presetValue); onReset() }}
-            className="rounded-md border border-neutral-300 px-4 py-2 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-100 dark:border-neutral-700 dark:text-neutral-200 dark:hover:bg-neutral-800"
-          >
+          </Button>
+          <Button variant="outline" size="md" onClick={() => { setCode(presetValue); onReset() }}>
             重置为预设
-          </button>
+          </Button>
         </div>
       </div>
       <div className={`mt-4 relative overflow-hidden rounded-md border bg-white dark:bg-neutral-900 ${validation?.valid === false ? 'border-red-400' : 'border-neutral-300 dark:border-neutral-700'}`}>

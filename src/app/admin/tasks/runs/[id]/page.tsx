@@ -3,7 +3,8 @@ import Link from 'next/link'
 import type { Route } from 'next'
 import { notFound } from 'next/navigation'
 
-import { Badge, type BadgeTone } from '@/components/ui/badge'
+import { Badge } from '@/components/ui/badge'
+import { taskRunStatusBadges } from '@/lib/status-labels'
 import { TaskRunRefresher } from '@/components/admin/task-run-refresher'
 import { formatDateTime, formatDurationMs } from '@/lib/format'
 import { getRun } from '@/lib/maintenance/service'
@@ -12,8 +13,6 @@ export const metadata: Metadata = { title: '任务运行详情' }
 
 export const dynamic = 'force-dynamic'
 
-const statusLabels = { running: '运行中', success: '成功', failed: '失败', interrupted: '中断' } as const
-const statusTones: Record<keyof typeof statusLabels, BadgeTone> = { running: 'blue', success: 'green', failed: 'red', interrupted: 'neutral' }
 const levelStyles: Record<string, string> = {
   debug: 'text-neutral-500 dark:text-neutral-400',
   info: 'text-neutral-800 dark:text-neutral-200',
@@ -30,7 +29,7 @@ export default async function AdminTaskRunPage({ params }: { params: Promise<{ i
   const rows: Array<{ key: string; value: string }> = [
     { key: '运行记录', value: run.id },
     { key: '任务', value: `${run.taskName}（${run.taskKey}）` },
-    { key: '状态', value: statusLabels[run.status] },
+    { key: '状态', value: taskRunStatusBadges[run.status].label },
     { key: '开始时间', value: formatDateTime(run.startedAt) },
     { key: '结束时间', value: run.finishedAt ? formatDateTime(run.finishedAt) : '-' },
     { key: '耗时', value: formatDurationMs(run.durationMs) },
@@ -47,7 +46,7 @@ export default async function AdminTaskRunPage({ params }: { params: Promise<{ i
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
           <div>
             <p className="mb-2 text-sm text-neutral-500">后台管理 / 任务 / 运行详情</p>
-            <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight">{run.taskName}<Badge tone={statusTones[run.status]}>{statusLabels[run.status]}</Badge></h1>
+            <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight">{run.taskName}<Badge tone={taskRunStatusBadges[run.status].tone}>{taskRunStatusBadges[run.status].label}</Badge></h1>
           </div>
           {run.status === 'running' && <TaskRunRefresher runId={run.id} status={run.status} />}
         </div>

@@ -1,5 +1,7 @@
 'use client'
 
+import { Button } from '@/components/ui/button'
+import { useConfirm } from '@/components/ui/dialog'
 import { formatDurationMs } from '@/lib/format'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
@@ -7,7 +9,8 @@ import type { Route } from 'next'
 import { useState, useTransition } from 'react'
 
 import { useAdminToast } from '@/components/admin/admin-toast-provider'
-import { Badge, type BadgeTone } from '@/components/ui/badge'
+import { Badge } from '@/components/ui/badge'
+import { taskRunStatusBadges } from '@/lib/status-labels'
 
 export type TaskItem = {
   key: string
@@ -23,19 +26,16 @@ export type TaskItem = {
   needsRun: boolean
 }
 
-const statusLabels: Record<string, string> = { running: '运行中', success: '成功', failed: '失败', interrupted: '中断' }
-const statusTones: Record<string, BadgeTone> = { running: 'blue', success: 'green', failed: 'red', interrupted: 'neutral' }
-
 export function TaskList({ tasks: initialTasks }: { tasks: TaskItem[] }) {
+  const [confirmDialog, confirm] = useConfirm()
   const router = useRouter()
   const toast = useAdminToast()
   const [tasks, setTasks] = useState(initialTasks)
   const [pendingKey, setPendingKey] = useState<string | null>(null)
   const [, startTransition] = useTransition()
 
-  function run(task: TaskItem) {
-    const confirmed = window.confirm(`运行任务「${task.name}」？${task.caution ? `\n\n${task.caution}` : ''}`)
-    if (!confirmed) return
+  async function run(task: TaskItem) {
+    if (!(await confirm({ title: `运行任务「${task.name}」？`, message: task.caution, confirmLabel: '运行' }))) return
     setPendingKey(task.key)
     startTransition(async () => {
       try {
@@ -74,9 +74,9 @@ export function TaskList({ tasks: initialTasks }: { tasks: TaskItem[] }) {
             {task.key.startsWith('framework-') ? (
               <span className="shrink-0 self-center text-xs text-neutral-500">在侧边栏底部版本号处发起</span>
             ) : (
-              <button type="button" disabled={task.running || pendingKey === task.key} onClick={() => run(task)} className="shrink-0 rounded-md bg-neutral-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-950">
+              <Button variant="dark" size="md" disabled={task.running || pendingKey === task.key} onClick={() => run(task)}>
                 {task.running ? '运行中…' : pendingKey === task.key ? '启动中…' : '运行'}
-              </button>
+              </Button>
             )}
           </div>
 
@@ -86,7 +86,7 @@ export function TaskList({ tasks: initialTasks }: { tasks: TaskItem[] }) {
             ) : task.lastRun ? (
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-neutral-600 dark:text-neutral-400">
                 <span>最近运行：{new Date(task.lastRun.startedAt).toLocaleString('zh-CN')}</span>
-                <Badge tone={statusTones[task.lastRun.status] ?? 'neutral'}>{statusLabels[task.lastRun.status] ?? task.lastRun.status}</Badge>
+                <Badge tone={taskRunStatusBadges[task.lastRun.status as keyof typeof taskRunStatusBadges]?.tone ?? 'neutral'}>{taskRunStatusBadges[task.lastRun.status as keyof typeof taskRunStatusBadges]?.label ?? task.lastRun.status}</Badge>
                 <span>耗时 {formatDurationMs(task.lastRun.durationMs)}</span>
                 {task.lastRun.summary && <span className="max-w-xl truncate" title={task.lastRun.summary}>{task.lastRun.summary}</span>}
                 <Link href={`/admin/tasks/runs/${task.lastRun.id}` as Route} className="text-blue-600 hover:underline dark:text-blue-300">查看记录</Link>
@@ -97,6 +97,7 @@ export function TaskList({ tasks: initialTasks }: { tasks: TaskItem[] }) {
           </div>
         </article>
       ))}
+      {confirmDialog}
     </div>
   )
 }

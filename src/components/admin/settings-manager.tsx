@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from '@/components/ui/button'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 
@@ -249,7 +250,7 @@ export function SettingsManager({ initialSettings }: SettingsManagerProps) {
               <h2 className="font-semibold">站点信息</h2>
               <p className="mt-1 text-sm text-neutral-500">主题包、Header、页脚和组件外观请到“个性化”页面管理。</p>
             </div>
-            <button type="submit" disabled={isPending} className="rounded-md bg-neutral-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-950">保存</button>
+            <Button variant="dark" size="md" disabled={isPending} type="submit">保存</Button>
           </div>
           <div className="grid gap-4">
             {['siteName', 'siteDescription', 'siteUrl', 'siteIcon', TITLE_TEMPLATE_SETTING_KEY].map((key) => {
@@ -309,7 +310,7 @@ export function SettingsManager({ initialSettings }: SettingsManagerProps) {
               <h2 className="font-semibold">访问统计与隐私</h2>
               <p className="mt-1 text-sm text-neutral-500">默认只采集匿名访问事件和匿名访客标识。IP、UA、浏览器指纹、硬件信息、来源 URL 默认不收集，需单独开启。</p>
             </div>
-            <button disabled={isPending} className="rounded-md bg-neutral-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-950">保存统计设置</button>
+            <Button variant="dark" size="md" disabled={isPending}>保存统计设置</Button>
           </div>
           <div className="mt-5 grid gap-4">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -367,7 +368,7 @@ export function SettingsManager({ initialSettings }: SettingsManagerProps) {
               <h2 className="font-semibold">页脚</h2>
               <p className="mt-1 text-sm text-neutral-500">支持 HTML，将直接渲染到前台页脚区域。</p>
             </div>
-            <button type="submit" disabled={isPending} className="rounded-md bg-neutral-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-950">保存</button>
+            <Button variant="dark" size="md" disabled={isPending} type="submit">保存</Button>
           </div>
           <div className="mt-5 grid gap-4">
             <label className="grid gap-1.5 text-sm">页脚内容（HTML）<textarea name="publicFooterText" defaultValue={stringifyValue(settings.find((s) => s.key === 'publicFooterText')?.value) ?? ''} rows={4} placeholder='<p>© 2024 SeanBlog. All rights reserved.</p>' className="rounded-md border border-neutral-300 bg-white p-3 font-mono text-xs outline-none dark:border-neutral-700 dark:bg-neutral-900" /></label>
@@ -386,7 +387,7 @@ export function SettingsManager({ initialSettings }: SettingsManagerProps) {
               <h2 className="font-semibold">URL 跳转（301）</h2>
               <p className="mt-1 text-sm text-neutral-500">为旧地址配置永久跳转，常用于迁移后保留搜索引擎收录的外链。请求进入路由前即匹配，仅对 GET / HEAD 生效。</p>
             </div>
-            <button type="submit" disabled={isPending} className="rounded-md bg-neutral-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-50 dark:bg-neutral-100 dark:text-neutral-950">保存跳转规则</button>
+            <Button variant="dark" size="md" disabled={isPending} type="submit">保存跳转规则</Button>
           </div>
           <div className="mt-5 grid gap-4">
             <label className="grid gap-1.5 text-sm">

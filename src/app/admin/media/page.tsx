@@ -1,4 +1,6 @@
 import type { Metadata } from 'next'
+
+import { AdminPageHeader } from '@/components/ui/page-header'
 import { MediaManager } from '@/components/admin/media-manager'
 import { listMedia } from '@/lib/services/media-service'
 import { mediaListQuerySchema } from '@/lib/validations/cms'
@@ -24,10 +26,7 @@ export default async function AdminMediaPage({
 
   return (
     <div className="mx-auto max-w-7xl">
-      <header className="mb-8">
-        <p className="mb-2 text-sm text-neutral-500">资源管理</p>
-        <h1 className="text-3xl font-semibold tracking-tight">媒体</h1>
-      </header>
+      <AdminPageHeader title="媒体" breadcrumb="资源管理" />
       <MediaManager
         initialMedia={result.items}
         meta={result.meta}

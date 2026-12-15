@@ -1,9 +1,11 @@
 'use client'
 
+import { useConfirm } from '@/components/ui/dialog'
 import Link from 'next/link'
 import { useEffect, useMemo, useState, useTransition } from 'react'
 
 import { createSlugFromTitle } from '@/lib/content/pinyin-slug'
+import { useAdminToast } from '@/components/admin/admin-toast-provider'
 import { Card } from '@/components/ui/card'
 
 type TaxonomyType = 'categories' | 'tags'
@@ -99,6 +101,7 @@ function downloadJson(filename: string, data: unknown) {
 }
 
 export function TaxonomyManager({ type, initialItems }: TaxonomyManagerProps) {
+  const [confirmDialog, confirm] = useConfirm()
   const [items, setItems] = useState(initialItems)
   const [selectedId, setSelectedId] = useState<string | null>(initialItems[0]?.id ?? null)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
@@ -108,7 +111,7 @@ export function TaxonomyManager({ type, initialItems }: TaxonomyManagerProps) {
   const [search, setSearch] = useState('')
   const [sortKey, setSortKey] = useState<SortKey>('name')
   const [sortOrder, setSortOrder] = useState<SortOrder>('asc')
-  const [message, setMessage] = useState<string | null>(null)
+  const toast = useAdminToast()
   const [isPending, startTransition] = useTransition()
   const [isSlugPending, startSlugTransition] = useTransition()
   const selectedItem = items.find((item) => item.id === selectedId) ?? null
@@ -198,7 +201,6 @@ export function TaxonomyManager({ type, initialItems }: TaxonomyManagerProps) {
     setForm(emptyForm)
     setSlugTouched(false)
     setSlugError('Slug 必填。')
-    setMessage(null)
   }
 
   function toggleSort(nextKey: SortKey) {
@@ -246,23 +248,23 @@ export function TaxonomyManager({ type, initialItems }: TaxonomyManagerProps) {
 
   function validateForm() {
     if (!form.name.trim()) {
-      setMessage(`${copy.singular}名称不能为空。`)
+      toast.error(`${copy.singular}名称不能为空。`)
       return false
     }
 
     if (!form.slug.trim()) {
       setSlugError('Slug 必填。')
-      setMessage('Slug 不能为空。')
+      toast.error('Slug 不能为空。')
       return false
     }
 
     if (isSlugPending) {
-      setMessage('Slug 正在校验，请稍后再保存。')
+      toast.error('Slug 正在校验，请稍后再保存。')
       return false
     }
 
     if (slugError) {
-      setMessage(slugError)
+      toast.error(slugError)
       return false
     }
 
@@ -273,7 +275,6 @@ export function TaxonomyManager({ type, initialItems }: TaxonomyManagerProps) {
     if (!validateForm()) return
 
     startTransition(async () => {
-      setMessage(null)
 
       try {
         const payload = {
@@ -294,18 +295,18 @@ export function TaxonomyManager({ type, initialItems }: TaxonomyManagerProps) {
         }
 
         upsertItem(item)
-        setMessage(`已保存${copy.singular}「${item.name}」。`)
+      toast.success(`已保存${copy.singular}「${item.name}」。`)
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : '保存失败，请稍后再试。')
+      toast.error(error instanceof Error ? error.message : '保存失败，请稍后再试。')
       }
     })
   }
 
-  function deleteItems(ids: string[]) {
+  async function deleteItems(ids: string[]) {
     if (!ids.length) return
 
     if (type === 'categories' && ids.some((id) => items.find((item) => item.id === id)?.slug === DEFAULT_CATEGORY_SLUG)) {
-      setMessage('默认分类“未分类”不可删除。')
+      toast.error('默认分类“未分类”不可删除。')
       return
     }
 
@@ -313,10 +314,9 @@ export function TaxonomyManager({ type, initialItems }: TaxonomyManagerProps) {
       .map((id) => items.find((item) => item.id === id)?.name)
       .filter(Boolean)
       .join('、')
-    if (!window.confirm(`确认删除 ${ids.length} 个${copy.singular}吗？${names ? `\n${names}` : ''}\n文章不会被删除，但会失去该关联。`)) return
+    if (!(await confirm({ title: `确认删除 ${ids.length} 个${copy.singular}吗？`, message: names ? `将删除：${names}` : undefined, confirmLabel: '删除', danger: true }))) return
 
     startTransition(async () => {
-      setMessage(null)
 
       try {
         const response = await fetch(`/api/admin/${type}/bulk`, {
@@ -336,9 +336,9 @@ export function TaxonomyManager({ type, initialItems }: TaxonomyManagerProps) {
           const nextItem = items.find((item) => !ids.includes(item.id)) ?? null
           setSelectedId(nextItem?.id ?? null)
         }
-        setMessage(`已删除 ${data.deleted ?? ids.length} 个${copy.singular}。`)
+      toast.success(`已删除 ${data.deleted ?? ids.length} 个${copy.singular}。`)
       } catch (error) {
-        setMessage(error instanceof Error ? error.message : '删除失败，请稍后再试。')
+      toast.error(error instanceof Error ? error.message : '删除失败，请稍后再试。')
       }
     })
   }
@@ -349,12 +349,12 @@ export function TaxonomyManager({ type, initialItems }: TaxonomyManagerProps) {
       .map(({ id: _id, _count: _count, ...item }) => item)
 
     if (!selected.length) {
-      setMessage(`请先选择要导出的${copy.singular}。`)
+      toast.error(`请先选择要导出的${copy.singular}。`)
       return
     }
 
     downloadJson(`${type}.json`, { type, items: selected })
-    setMessage(`已导出 ${selected.length} 个${copy.singular}。`)
+      toast.success(`已导出 ${selected.length} 个${copy.singular}。`)
   }
 
   const detailTitle = selectedItem ? `编辑${copy.singular}` : `新建${copy.singular}`
@@ -485,9 +485,8 @@ export function TaxonomyManager({ type, initialItems }: TaxonomyManagerProps) {
             {isPending ? '正在保存…' : selectedItem ? '保存修改' : `新建${copy.singular}`}
           </button>
         </div>
-
-        {message && <p className="mt-4 text-sm text-neutral-500" role="status">{message}</p>}
       </Card>
+      {confirmDialog}
     </div>
   )
 }

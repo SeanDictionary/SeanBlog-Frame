@@ -1,5 +1,8 @@
 'use client'
 
+import { Pagination } from '@/components/pagination'
+import { Button } from '@/components/ui/button'
+import { useConfirm } from '@/components/ui/dialog'
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 import type { Route } from 'next'
 import Link from 'next/link'
@@ -61,6 +64,7 @@ function getPageItems(current: number, total: number): Array<number | 'ellipsis'
 }
 
 export function MediaManager({ initialMedia, meta, filters }: MediaManagerProps) {
+  const [confirmDialog, confirm] = useConfirm()
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
@@ -77,7 +81,6 @@ export function MediaManager({ initialMedia, meta, filters }: MediaManagerProps)
 
   const page = meta.page
   const pageCount = Math.max(1, meta.pageCount)
-  const pageItems = getPageItems(page, pageCount)
 
   // Keep local list in sync with server-rendered page data on navigation/refresh.
   useEffect(() => {
@@ -259,8 +262,8 @@ export function MediaManager({ initialMedia, meta, filters }: MediaManagerProps)
     })
   }
 
-  function remove(id: string) {
-    if (!window.confirm('确认删除这条媒体记录吗？将同时删除 uploads 下对应本地文件。')) return
+  async function remove(id: string) {
+    if (!(await confirm({ title: '删除这条媒体记录？', message: '将同时删除 uploads 下对应的本地文件。', confirmLabel: '删除', danger: true }))) return
 
     const wasLastOnPage = media.length === 1
     startTransition(async () => {
@@ -282,9 +285,9 @@ export function MediaManager({ initialMedia, meta, filters }: MediaManagerProps)
     })
   }
 
-  function removeSelected() {
+  async function removeSelected() {
     if (!selectedIds.length) return
-    if (!window.confirm(`确认删除选中的 ${selectedIds.length} 个媒体资源吗？将同步删除对应的本地文件。`)) return
+    if (!(await confirm({ title: `删除选中的 ${selectedIds.length} 个媒体资源？`, message: '将同步删除对应的本地文件，此操作不可撤销。', confirmLabel: '删除', danger: true }))) return
 
     const removingAllVisible = selectedIds.length === media.length
     startTransition(async () => {
@@ -331,7 +334,7 @@ export function MediaManager({ initialMedia, meta, filters }: MediaManagerProps)
         </div>
         <form id="media-upload-form" action={upload} className="flex flex-wrap items-center self-center gap-3">
           <label className="grid gap-1.5 text-sm">选择文件<input name="file" type="file" multiple className="max-w-72 text-sm" /></label>
-          <button disabled={isPending} className="rounded-md bg-neutral-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-950">上传文件</button>
+          <Button variant="dark" size="md" disabled={isPending}>上传文件</Button>
         </form>
       </div>
     </Card>
@@ -342,15 +345,7 @@ export function MediaManager({ initialMedia, meta, filters }: MediaManagerProps)
         description={`共 ${meta.total} 项，第 ${page} / ${pageCount} 页${filters.q ? `，搜索「${filters.q}」` : ''}`}
         action={
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            {pageCount > 1 && pageItems.map((item, index) =>
-              item === 'ellipsis' ? (
-                <span key={`e-${index}`} className="px-1 text-neutral-400">…</span>
-              ) : item === page ? (
-                <span key={item} aria-current="page" className="min-w-8 rounded-md border border-neutral-950 bg-neutral-950 px-2 py-1 text-center text-white dark:border-neutral-100 dark:bg-neutral-100 dark:text-neutral-950">{item}</span>
-              ) : (
-                <Link key={item} href={hrefForPage(item)} className="min-w-8 rounded-md border border-neutral-300 px-2 py-1 text-center transition-colors hover:bg-neutral-50 dark:border-neutral-700 dark:hover:bg-neutral-900">{item}</Link>
-              ),
-            )}
+            <Pagination currentPage={page} pageCount={pageCount} hrefForPage={hrefForPage} />
             <span className="ml-2 text-neutral-500">每页</span>
             <select
               value={filters.pageSize}
@@ -386,7 +381,7 @@ export function MediaManager({ initialMedia, meta, filters }: MediaManagerProps)
         </label>
         <div className="flex flex-wrap items-center gap-3 text-sm">
           <label className="inline-flex items-center gap-2"><input type="checkbox" checked={allSelected} onChange={(event) => setSelectedIds(event.target.checked ? visibleMedia.map((item) => item.id) : [])} /> 全选</label>
-          <button type="button" disabled={isPending || selectedCount === 0} onClick={removeSelected} className="rounded-md border border-red-200 px-3 py-1.5 text-red-600 disabled:opacity-50 dark:border-red-900/60">批量删除{selectedCount ? `（${selectedCount}）` : ''}</button>
+          <Button variant="danger-outline" size="sm" disabled={isPending || selectedCount === 0} onClick={removeSelected}>批量删除{selectedCount ? `（${selectedCount}）` : ''}</Button>
         </div>
       </div>
 
@@ -430,5 +425,6 @@ export function MediaManager({ initialMedia, meta, filters }: MediaManagerProps)
         </div>
       </div>
     )}
+      {confirmDialog}
   </div>
 }

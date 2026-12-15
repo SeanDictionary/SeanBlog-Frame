@@ -1,5 +1,6 @@
 'use client'
 
+import { Button } from '@/components/ui/button'
 import { useState, useTransition } from 'react'
 
 import { useAdminToast } from '@/components/admin/admin-toast-provider'
@@ -114,7 +115,7 @@ export function SearchEnginePushManager({ initial, siteUrl }: Props) {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <button type="button" disabled={isPending || enabledEngines.length === 0} onClick={() => pushNow()} className={pushButton} title="推送给所有已启用的引擎">全部推送</button>
-          <button type="button" disabled={isPending} onClick={() => save({ ...settings, indexNowEnabled: settings.indexNowEnabled && !!settings.indexNowKey, baiduPushEnabled: settings.baiduPushEnabled && !!settings.baiduPushToken })} className="rounded-md bg-neutral-950 px-4 py-2 text-sm font-medium text-white disabled:opacity-60 dark:bg-neutral-100 dark:text-neutral-950">{isPending ? '保存中…' : '保存设置'}</button>
+          <Button variant="dark" size="md" disabled={isPending} onClick={() => save({ ...settings, indexNowEnabled: settings.indexNowEnabled && !!settings.indexNowKey, baiduPushEnabled: settings.baiduPushEnabled && !!settings.baiduPushToken })}>{isPending ? '保存中…' : '保存设置'}</Button>
         </div>
       </div>
 
