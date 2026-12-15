@@ -137,6 +137,9 @@ export function UpdateDialog({ version }: { version: VersionInfo }) {
             </div>
 
             <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 text-sm">
+              {version.error && (
+                <p className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-800 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200">新版本检查失败（GitHub 接口不可达或请求次数超限），请稍后再试；更新与回退功能不受影响。</p>
+              )}
               {!version.hasUpdate && !version.checking && !version.error && (
                 <p className="mb-4 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-green-800 dark:border-green-900 dark:bg-green-950/30 dark:text-green-200">已是最新版本。</p>
               )}
