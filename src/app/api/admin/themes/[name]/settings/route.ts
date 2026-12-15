@@ -3,8 +3,8 @@ import { revalidatePath } from 'next/cache'
 import { handleApiError, json, parseJson } from '@/lib/api/response'
 import { requireSameOriginRequest } from '@/lib/api/request-guard'
 import { requireAdmin } from '@/lib/auth.utils'
-import { adminLogActor, recordOperation } from '@/lib/services/operation-log-service'
-import { saveThemeSettings } from '@/lib/services/theme-settings-service'
+import { adminLogActor, diffChanges, recordOperation } from '@/lib/services/operation-log-service'
+import { saveThemeSettings, getEffectiveThemeSettings } from '@/lib/services/theme-settings-service'
 import { validateThemeSettingsValues } from '@/lib/theme/settings-snapshot'
 import { normalizeThemeName, readThemeManifest } from '@/lib/theme'
 
@@ -29,6 +29,7 @@ export async function PUT(
     const manifest = await readThemeManifest(slug)
     validateThemeSettingsValues(manifest.settingsSchema, settings)
 
+    const before = await getEffectiveThemeSettings(slug).catch(() => ({}))
     await recordOperation({
       actor: adminLogActor(session),
       module: 'theme',
@@ -37,7 +38,7 @@ export async function PUT(
       targetId: slug,
       summary: `更新主题设置: ${slug}`,
       failureSummary: `更新主题设置失败: ${slug}`,
-      metadata: { slug, keys: Object.keys(settings) },
+      metadata: { slug, keys: Object.keys(settings), changes: diffChanges(before, settings) },
       failureMetadata: { slug, keys: Object.keys(settings) },
       request,
     }, () => saveThemeSettings(slug, settings))

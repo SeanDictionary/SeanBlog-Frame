@@ -203,3 +203,9 @@ export async function deleteTags(ids: string[]) {
   const result = await getPrisma().tag.deleteMany({ where: { id: { in: ids } } })
   return { deleted: result.count }
 }
+
+/** 供操作日志记录前后值：返回标签当前的可编辑字段，不存在时返回 null。 */
+export async function getTagStateForLog(id: string) {
+  const tag = await getPrisma().tag.findUnique({ where: { id }, select: { name: true, slug: true, description: true } })
+  return tag ?? null
+}

@@ -54,6 +54,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ nam
 
     return json({ theme: { slug: name, ...result } })
   } catch (error) {
-    return handleApiError(error)
+    return handleApiError(error, { request: request, module: 'theme', action: 'update', targetType: 'theme' })
   }
 }

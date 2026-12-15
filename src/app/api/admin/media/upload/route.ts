@@ -85,6 +85,6 @@ export async function POST(request: Request) {
     return created(result)
   } catch (error) {
     await Promise.all(writtenFiles.map((filePath) => rm(filePath, { force: true }).catch(() => undefined)))
-    return handleApiError(error)
+    return handleApiError(error, { request: request, module: 'media', action: 'upload', targetType: 'media' })
   }
 }

@@ -26,6 +26,6 @@ export async function DELETE(request: Request) {
 
     return json(result)
   } catch (error) {
-    return handleApiError(error)
+    return handleApiError(error, { request: request, module: 'media', action: 'bulk-delete', targetType: 'media' })
   }
 }

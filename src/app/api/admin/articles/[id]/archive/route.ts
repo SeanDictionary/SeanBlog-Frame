@@ -24,6 +24,6 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
 
     return json({ article })
   } catch (error) {
-    return handleApiError(error)
+    return handleApiError(error, { request: request, module: 'article', action: 'archive', targetType: 'article' })
   }
 }

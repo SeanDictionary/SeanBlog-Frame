@@ -38,6 +38,6 @@ export async function POST(request: Request) {
 
     return created({ tag })
   } catch (error) {
-    return handleApiError(error)
+    return handleApiError(error, { request: request, module: 'tag', action: 'create', targetType: 'tag' })
   }
 }

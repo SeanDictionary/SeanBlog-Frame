@@ -26,6 +26,6 @@ export async function POST(request: Request) {
 
     return json(result)
   } catch (error) {
-    return handleApiError(error)
+    return handleApiError(error, { request: request, module: 'category', action: 'bulk-delete', targetType: 'category' })
   }
 }

@@ -325,3 +325,9 @@ export async function listArticleCommentThread(articleId: string): Promise<Comme
   }
   return threads
 }
+
+/** 供操作日志记录前后状态：返回评论当前的状态与标记，不存在时返回 null。 */
+export async function getCommentStateForLog(id: string) {
+  const comment = await getPrisma().comment.findUnique({ where: { id }, select: { status: true, isSpam: true } })
+  return comment ?? null
+}

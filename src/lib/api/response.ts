@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server'
 import { ZodError } from 'zod'
 
+import { recordPreflightFailure } from '@/lib/services/operation-log-service'
+
 import { ApiError } from '@/lib/api/errors'
 import { getDatabaseErrorCode, isDatabaseError } from '@/lib/database-errors'
 
@@ -16,7 +18,14 @@ export function noContent() {
   return new NextResponse(null, { status: 204 })
 }
 
-export function handleApiError(error: unknown) {
+export type ApiErrorContext = { request: Request; module: string; action: string; targetType?: string; targetId?: string | null }
+
+/**
+ * 统一错误响应。传入 context 时，把未进入业务逻辑的失败（参数校验、未登录、同源校验、
+ * 限流等）写入操作日志；已由 recordOperation 记录过的错误不会重复记录。
+ */
+export async function handleApiError(error: unknown, context?: ApiErrorContext) {
+  if (context) await recordPreflightFailure(error, context)
   if (error instanceof ApiError) {
     return json(
       {

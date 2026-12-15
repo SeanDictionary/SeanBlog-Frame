@@ -47,7 +47,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ name
       },
     })
   } catch (error) {
-    return handleApiError(error)
+    return handleApiError(error, { request: request, module: 'theme', action: 'export', targetType: 'theme' })
   }
 }
 
@@ -83,6 +83,6 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ n
 
     return noContent()
   } catch (error) {
-    return handleApiError(error)
+    return handleApiError(error, { request: request, module: 'theme', action: 'delete', targetType: 'theme' })
   }
 }

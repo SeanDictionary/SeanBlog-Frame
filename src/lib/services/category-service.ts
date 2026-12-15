@@ -282,3 +282,9 @@ export async function deleteCategories(ids: string[]) {
   const result = await prisma.category.deleteMany({ where: { id: { in: ids } } })
   return { deleted: result.count }
 }
+
+/** 供操作日志记录前后值：返回分类当前的可编辑字段，不存在时返回 null。 */
+export async function getCategoryStateForLog(id: string) {
+  const category = await getPrisma().category.findUnique({ where: { id }, select: { name: true, slug: true, description: true } })
+  return category ?? null
+}

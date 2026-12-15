@@ -23,6 +23,6 @@ export async function DELETE(request: Request, { params }: { params: Promise<{ i
 
     return noContent()
   } catch (error) {
-    return handleApiError(error)
+    return handleApiError(error, { request: request, module: 'media', action: 'delete', targetType: 'media' })
   }
 }

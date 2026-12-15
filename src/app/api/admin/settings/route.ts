@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache'
 import { handleApiError, json, parseJson } from '@/lib/api/response'
 import { requireSameOriginRequest } from '@/lib/api/request-guard'
 import { requireAdmin } from '@/lib/auth.utils'
-import { adminLogActor, recordOperation } from '@/lib/services/operation-log-service'
+import { adminLogActor, diffChanges, recordOperation } from '@/lib/services/operation-log-service'
 import { listSettings, upsertSetting, upsertSettings } from '@/lib/services/setting-service'
 import { FAVICON_VERSION_SETTING_KEY, SITE_ICON_SETTING_KEY, generateFaviconVariants } from '@/lib/favicon'
 import { TITLE_TEMPLATE_SETTING_KEY } from '@/lib/seo-title'
@@ -46,6 +46,7 @@ export async function PUT(request: Request) {
     const body = await parseJson(request)
     const input = settingBulkUpdateSchema.parse(body)
     const keys = input.updates.map((update) => update.key)
+    const beforeMap = Object.fromEntries((await listSettings()).filter((setting) => keys.includes(setting.key)).map((setting) => [setting.key, setting.value]))
     const settings = await recordOperation({
       actor: adminLogActor(session),
       module: 'setting',
@@ -54,7 +55,15 @@ export async function PUT(request: Request) {
       targetId: input.scope,
       summary: `更新${settingScopeLabels[input.scope]}`,
       failureSummary: `更新${settingScopeLabels[input.scope]}失败`,
-      metadata: { scope: input.scope, keys, count: keys.length },
+      metadata: (settings) => ({
+        scope: input.scope,
+        keys,
+        count: keys.length,
+        changes: diffChanges(beforeMap, Object.fromEntries(settings.map((setting) => [setting.key, setting.value])), {
+          sensitive: ['ipinfoToken', 'baiduPushToken'],
+          ignore: ['analyticsCollectIp'],
+        }),
+      }),
       failureMetadata: { scope: input.scope, keys, count: keys.length },
       request,
     }, () => upsertSettings(input.updates))
@@ -74,6 +83,6 @@ export async function PUT(request: Request) {
 
     return json({ settings })
   } catch (error) {
-    return handleApiError(error)
+    return handleApiError(error, { request: request, module: 'setting', action: 'bulk-update', targetType: 'setting-group' })
   }
 }

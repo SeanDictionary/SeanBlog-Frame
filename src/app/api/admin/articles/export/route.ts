@@ -46,6 +46,6 @@ export async function GET(request: Request) {
       },
     })
   } catch (error) {
-    return handleApiError(error)
+    return handleApiError(error, { request: request, module: 'article', action: 'export', targetType: 'article' })
   }
 }

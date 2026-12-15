@@ -50,6 +50,6 @@ export async function POST(request: Request) {
 
     return created(result)
   } catch (error) {
-    return handleApiError(error)
+    return handleApiError(error, { request: request, module: 'article', action: 'import', targetType: 'article' })
   }
 }

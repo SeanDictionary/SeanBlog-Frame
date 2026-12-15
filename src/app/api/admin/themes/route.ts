@@ -84,6 +84,6 @@ export async function POST(request: Request) {
       warnings,
     }, { status: 201 })
   } catch (error) {
-    return handleApiError(error)
+    return handleApiError(error, { request: request, module: 'theme', action: 'install', targetType: 'theme' })
   }
 }

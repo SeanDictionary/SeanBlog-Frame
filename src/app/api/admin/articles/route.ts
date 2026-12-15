@@ -41,6 +41,6 @@ export async function POST(request: Request) {
 
     return created({ article })
   } catch (error) {
-    return handleApiError(error)
+    return handleApiError(error, { request: request, module: 'article', action: 'create', targetType: 'article' })
   }
 }

@@ -1,6 +1,7 @@
 import type { Prisma } from '@prisma/client'
 
 import { ApiError } from '@/lib/api/errors'
+import { ZodError } from 'zod'
 import { extractIp } from '@/lib/api/rate-limit'
 import { isDatabaseError, getDatabaseErrorCode } from '@/lib/database-errors'
 import { getPrisma } from '@/lib/prisma'
@@ -26,6 +27,8 @@ type OperationLogInput = {
   summary: string
   result?: 'SUCCESS' | 'FAILURE'
   error?: unknown
+  /** 显式错误码；缺省时从 error 解析 */
+  errorCode?: string | null
   metadata?: OperationMetadata | null
   request?: Request
   requestDetails?: RequestDetailsPolicy
@@ -55,8 +58,8 @@ function shouldRecordRequestDetails(policy: RequestDetailsPolicy | undefined) {
   return policy === 'admin' || policy === 'security'
 }
 
-const MAX_ERROR_MESSAGE_LENGTH = 500
-const MAX_METADATA_BYTES = 4096
+const MAX_ERROR_MESSAGE_LENGTH = 2000
+const MAX_METADATA_BYTES = 8192
 const MAX_METADATA_ARRAY_ITEMS = 100
 
 const sensitiveMetadataKeys = new Set([
@@ -183,7 +186,9 @@ function getCookieValue(request: Request | undefined, name: string) {
 }
 
 export async function recordOperationLog(input: OperationLogInput) {
-  const { errorCode, errorMessage } = normalizeError(input.error)
+  const parsed = normalizeError(input.error)
+  const errorCode = input.errorCode ?? parsed.errorCode
+  const { errorMessage } = parsed
   const recordRequest = shouldRecordRequestDetails(input.requestDetails)
 
   try {
@@ -214,6 +219,54 @@ export async function recordOperationLog(input: OperationLogInput) {
   }
 }
 
+/** 已由 recordOperation 记录过的错误对象，避免 handleApiError 重复记录。 */
+const loggedErrors = new WeakSet<object>()
+
+export function isOperationLogged(error: unknown) {
+  return typeof error === 'object' && error !== null && loggedErrors.has(error)
+}
+
+/** 从 ZodError 提取可读的校验问题列表（路径 + 原因），供日志 metadata 使用。 */
+function diffFailureMetadata(error: unknown): Prisma.InputJsonObject {
+  if (!(error instanceof ZodError)) return {}
+  return {
+    validationIssues: error.issues.slice(0, 50).map((issue) => ({
+      path: issue.path.join('.'),
+      code: issue.code,
+      message: issue.message.slice(0, 300),
+    })),
+  }
+}
+
+export type PreflightFailureContext = { request: Request; module: string; action: string; targetType?: string; targetId?: string | null }
+
+/**
+ * 记录“未进入业务逻辑”的失败：参数校验（400）、未登录（401）、同源校验（403）、
+ * 资源不存在（404）、冲突（409）、限流（429）等在 recordOperation 之前抛出的错误。
+ * 已由 recordOperation 记录过的错误不重复记录。
+ */
+export async function recordPreflightFailure(error: unknown, context: PreflightFailureContext) {
+  if (isOperationLogged(error)) return
+  if (!(error instanceof ApiError) && !(error instanceof ZodError) && !isDatabaseError(error)) return
+
+  const status = error instanceof ApiError ? error.status : error instanceof ZodError ? 400 : 500
+  const stage = status === 400 ? 'validation' : status === 401 ? 'auth' : status === 403 ? 'forbidden' : status === 404 ? 'not-found' : status === 409 ? 'conflict' : status === 429 ? 'rate-limited' : 'server'
+  const message = error instanceof ApiError ? error.message : error instanceof ZodError ? 'Request validation failed.' : 'Database error.'
+  await recordOperationLog({
+    module: context.module,
+    action: `${context.action}-rejected`,
+    targetType: context.targetType ?? null,
+    targetId: context.targetId ?? null,
+    summary: `请求未通过（${stage}）：${context.module}.${context.action}${context.targetId ? ` ${context.targetId}` : ''}，${message}`,
+    result: 'FAILURE',
+    errorCode: error instanceof ApiError ? error.code : error instanceof ZodError ? 'VALIDATION_ERROR' : getDatabaseErrorCode(error),
+    error,
+    metadata: diffFailureMetadata(error),
+    request: context.request,
+    requestDetails: 'security',
+  })
+}
+
 export async function recordOperation<T>(input: LoggedOperationInput<T>, operation: () => Promise<T>) {
   try {
     const result = await operation()
@@ -233,10 +286,12 @@ export async function recordOperation<T>(input: LoggedOperationInput<T>, operati
       requestDetails: input.requestDetails ?? 'admin',
       targetId: typeof input.targetId === 'string' ? input.targetId : null,
       summary: input.failureSummary ?? (typeof input.summary === 'string' ? input.summary : `${input.module}.${input.action} failed`),
-      metadata: input.failureMetadata ?? null,
+      metadata: { ...(input.failureMetadata ?? {}), ...diffFailureMetadata(error) },
       result: 'FAILURE',
       error,
     })
+    // 标记已记录：该错误重新抛出后到达 handleApiError 时不再重复记录
+    if (typeof error === 'object' && error !== null) loggedErrors.add(error as object)
     throw error
   }
 }
@@ -328,4 +383,38 @@ export async function exportOperationLogsCsv(query: OperationLogQuery) {
   }
 
   return `﻿${lines.join('\n')}`
+}
+
+/**
+ * 计算更新类操作的前后值差异，写入操作日志 metadata.changes。
+ * - ignore 中的字段不比较；大文本（正文）只记录长度
+ * - 字符串截断到 maxStringLength，避免撑爆 metadata
+ * - 敏感字段（含 token / password / secret）只记录是否变化
+ */
+export function diffChanges(
+  before: Record<string, unknown>,
+  after: Record<string, unknown>,
+  options: { ignore?: string[]; sensitive?: string[]; maxStringLength?: number } = {},
+): Prisma.InputJsonObject {
+  const ignore = new Set(options.ignore ?? [])
+  const sensitive = options.sensitive ?? []
+  const max = options.maxStringLength ?? 300
+  const changes: Record<string, unknown> = {}
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)])
+  for (const key of keys) {
+    if (ignore.has(key)) continue
+    const a = before[key]
+    const b = after[key]
+    if (a === b) continue
+    if (typeof a === 'object' && a !== null && typeof b === 'object' && b !== null && JSON.stringify(a) === JSON.stringify(b)) continue
+    if (sensitive.includes(key)) { changes[key] = { changed: true }; continue }
+    const clip = (value: unknown) => {
+      if (value === null || value === undefined) return value ?? null
+      if (typeof value === 'string') return value.length > max ? `${value.slice(0, max)}…[${value.length} 字符]` : value
+      const text = JSON.stringify(value)
+      return text.length > max ? `${text.slice(0, max)}…` : JSON.parse(text)
+    }
+    changes[key] = { from: clip(a), to: clip(b) }
+  }
+  return changes as Prisma.InputJsonObject
 }
