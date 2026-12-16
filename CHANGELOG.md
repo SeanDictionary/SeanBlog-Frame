@@ -10,6 +10,8 @@
 
 ## [Unreleased]
 
+## [0.7.9] - 2026-12-16
+
 ### Changed
 
 - 版本检查的“固定查询 + 缓存维护”抽为公共工具：服务端 `createTtlCache`（按 key 的 TTL 内存缓存，可配置是否缓存失败、支持强制刷新），客户端 `useUpdateCheck` / `requestUpdateCheck`（进入页面自动检查、sessionStorage 保留上次结果、失败不写入存储、手动刷新）。框架版本检查与主题更新检查改为复用，行为不变（两处服务端缓存统一为 10 分钟）。
