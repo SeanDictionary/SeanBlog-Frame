@@ -35,7 +35,7 @@ function isNavigationItemActive(pathname: string, item: AdminNavigationItem) {
 export function AdminSidebarClient({ navigation, userName, siteName = 'SeanBlog', currentVersion, signOutAction }: AdminSidebarClientProps) {
   const pathname = usePathname()
   const [isCollapsed, setIsCollapsed] = useState(false)
-  // 进入后台时检查一次新版本（服务端有 5 分钟缓存；sessionStorage 让刷新后先显示上次结果）
+  // 进入后台时检查一次新版本（服务端有 10 分钟缓存；sessionStorage 让刷新后先显示上次结果）
   const releaseCheck = useUpdateCheck<Partial<VersionInfo>>({ url: '/api/admin/version', storageKey: 'seanblog:framework-update-check' })
   const versionCheck: VersionInfo = {
     current: releaseCheck.data?.current ?? currentVersion,

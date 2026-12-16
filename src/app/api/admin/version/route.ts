@@ -18,8 +18,8 @@ export type VersionCheckResult = {
   publishedAt: string | null
 }
 
-// GitHub 未授权 API 每小时每 IP 60 次：结果缓存 5 分钟；失败不缓存，下次请求重试
-const releaseCheckCache = createTtlCache({ ttlMs: 5 * 60_000, name: 'release-check' })
+// GitHub 未授权 API 每小时每 IP 60 次：结果缓存 10 分钟；失败不缓存，下次请求重试
+const releaseCheckCache = createTtlCache({ ttlMs: 10 * 60_000, name: 'release-check' })
 
 /** 简单语义化版本比较；无法解析的段视为 0。返回 -1/0/1。 */
 function compareSemver(left: string, right: string) {
@@ -43,7 +43,7 @@ function compareSemver(left: string, right: string) {
 type LatestRelease = { tag: string; notes: string; url: string | null; publishedAt: string | null }
 
 async function fetchLatestRelease(): Promise<LatestRelease | null> {
-  // GitHub 未授权速率限制 60/小时/IP；调用方已有 5 分钟内存缓存兜底。
+  // GitHub 未授权速率限制 60/小时/IP；调用方已有 10 分钟内存缓存兜底。
   const res = await fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
     headers: { accept: 'application/vnd.github+json', 'user-agent': 'SeanBlog-Frame' },
     next: { revalidate: 0 },
