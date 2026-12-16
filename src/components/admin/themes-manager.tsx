@@ -6,6 +6,7 @@ import { ChevronDown, ChevronRight } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card } from '@/components/ui/card'
 import { Dialog, useConfirm } from '@/components/ui/dialog'
+import { requestUpdateCheck } from '@/components/admin/use-update-check'
 import { Switch } from '@/components/ui/switch'
 import { CalloutCssEditor } from '@/components/admin/callout-css-editor'
 import { useAdminToast } from '@/components/admin/admin-toast-provider'
@@ -335,13 +336,8 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
 
     startTransition(async () => {
       const results = await Promise.all(targets.map(async (theme) => {
-        try {
-          const response = await fetch(`/api/admin/themes/${encodeURIComponent(theme.slug)}/update-check`)
-          const data = (await response.json()) as { check?: UpdateCheck | null }
-          return [theme.slug, response.ok ? data.check ?? null : null] as const
-        } catch {
-          return [theme.slug, null] as const
-        }
+        const data = await requestUpdateCheck<{ check?: UpdateCheck | null }>(`/api/admin/themes/${encodeURIComponent(theme.slug)}/update-check`, UPDATE_CHECK_STORAGE_KEY, theme.slug)
+        return [theme.slug, data?.check ?? null] as const
       }))
       setUpdateChecks((previous) => {
         const next = { ...previous }

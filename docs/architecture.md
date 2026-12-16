@@ -218,6 +218,8 @@ AI 写作辅助（摘要生成、草稿扩写、标题优化）计划在 Phase 4
 | `TableFrame` / `Table` / `THead` / `Th` / `Td` / `TableEmpty` | `ui/table.tsx` | 表格基础样式；分页用 `components/pagination.tsx` |
 | `Card` / `EmptyState` / `ExportCsvButton` | `ui/card.tsx`、`ui/empty-state.tsx` | 卡片、空状态、CSV 导出 |
 | `useAdminToast` | `admin/admin-toast-provider.tsx` | 全局操作反馈 |
+| `useUpdateCheck` / `requestUpdateCheck` | `admin/use-update-check.ts` | 进入页面自动检查 + sessionStorage 保留结果 + 手动刷新（框架版本、主题更新检查共用） |
+| `createTtlCache` | `lib/services/ttl-cache.ts` | 服务端按 key 的 TTL 内存缓存（GitHub API 5 分钟只缓存成功；主题清单 10 分钟含失败；执行更新前可强制刷新） |
 | `CommentStatusBadge`、`CommentItemBody`、`FieldStatsList` | `admin/*` | 带业务的可复用组合 |
 
 ## 9. 部署与升级流程

@@ -7,6 +7,7 @@ import { createHash } from 'node:crypto'
 
 import { badRequest } from '@/lib/api/errors'
 import { compareSemver } from '@/lib/theme'
+import { createTtlCache } from '@/lib/services/ttl-cache'
 
 export const MAX_THEME_PACKAGE_BYTES = 20 * 1024 * 1024
 const MANIFEST_CACHE_TTL_MS = 10 * 60 * 1000
@@ -30,7 +31,8 @@ export type ThemeUpdateCheck = {
   error?: string
 }
 
-const manifestCache = new Map<string, { value: ThemeUpdateManifest | null; expiresAt: number }>()
+/** 清单缓存 10 分钟；失败也缓存（避免对不可达地址反复请求）。执行更新前用 force 绕过。 */
+const manifestCache = createTtlCache({ ttlMs: MANIFEST_CACHE_TTL_MS, cacheFailure: true, name: 'theme-update-manifest' })
 
 function assertHttpsUrl(value: unknown, label: string) {
   if (typeof value !== 'string' || !value.trim()) throw badRequest(`Theme update manifest ${label} is missing.`, 'INVALID_UPDATE_MANIFEST')
@@ -59,21 +61,14 @@ async function fetchWithTimeout(url: string, accept: string): Promise<Response> 
 
 /** 拉取更新清单。useCache=false 时强制刷新（执行更新前使用）。失败返回 null。 */
 export async function fetchThemeUpdateManifest(updateUrl: string, options: { useCache?: boolean } = {}): Promise<ThemeUpdateManifest | null> {
-  const now = Date.now()
-  if (options.useCache !== false) {
-    const cached = manifestCache.get(updateUrl)
-    if (cached && cached.expiresAt > now) return cached.value
-  }
-
-  let value: ThemeUpdateManifest | null = null
-  try {
-    const response = await fetchWithTimeout(updateUrl, 'application/json')
-    if (response.ok) value = parseManifest(await response.json())
-  } catch {
-    value = null
-  }
-  manifestCache.set(updateUrl, { value, expiresAt: now + MANIFEST_CACHE_TTL_MS })
-  return value
+  return manifestCache.get(updateUrl, async () => {
+    try {
+      const response = await fetchWithTimeout(updateUrl, 'application/json')
+      return response.ok ? parseManifest(await response.json()) : null
+    } catch {
+      return null
+    }
+  }, { force: options.useCache === false })
 }
 
 export async function checkThemeUpdate(input: { currentVersion: string; updateUrl: string }): Promise<ThemeUpdateCheck> {

@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 
 import { UpdateDialog, type VersionInfo } from '@/components/admin/update-dialog'
+import { useUpdateCheck } from '@/components/admin/use-update-check'
 
 type AdminNavigationItem = {
   href: Route
@@ -34,31 +35,19 @@ function isNavigationItemActive(pathname: string, item: AdminNavigationItem) {
 export function AdminSidebarClient({ navigation, userName, siteName = 'SeanBlog', currentVersion, signOutAction }: AdminSidebarClientProps) {
   const pathname = usePathname()
   const [isCollapsed, setIsCollapsed] = useState(false)
-  const [versionCheck, setVersionCheck] = useState<VersionInfo>({ current: currentVersion, latest: null, hasUpdate: false, releaseNotes: null, releaseNotesHtml: null, releaseUrl: null, publishedAt: null, checking: false, error: false })
-
-  // 进入后台时检查一次新版本（服务端有 5 分钟缓存，不会频繁访问 GitHub）
-  useEffect(() => {
-    let cancelled = false
-    setVersionCheck((prev) => ({ ...prev, checking: true, error: false }))
-    fetch('/api/admin/version', { headers: { 'same-origin': '1' } })
-      .then(async (res) => {
-        const data = (await res.json()) as Partial<VersionInfo>
-        if (cancelled || !res.ok) throw new Error('version check failed')
-        setVersionCheck({
-          current: data.current ?? currentVersion,
-          latest: data.latest ?? null,
-          hasUpdate: Boolean(data.hasUpdate),
-          releaseNotes: data.releaseNotes ?? null,
-          releaseNotesHtml: data.releaseNotesHtml ?? null,
-          releaseUrl: data.releaseUrl ?? null,
-          publishedAt: data.publishedAt ?? null,
-          checking: false,
-          error: false,
-        })
-      })
-      .catch(() => { if (!cancelled) setVersionCheck((prev) => ({ ...prev, checking: false, error: true })) })
-    return () => { cancelled = true }
-  }, [currentVersion])
+  // 进入后台时检查一次新版本（服务端有 5 分钟缓存；sessionStorage 让刷新后先显示上次结果）
+  const releaseCheck = useUpdateCheck<Partial<VersionInfo>>({ url: '/api/admin/version', storageKey: 'seanblog:framework-update-check' })
+  const versionCheck: VersionInfo = {
+    current: releaseCheck.data?.current ?? currentVersion,
+    latest: releaseCheck.data?.latest ?? null,
+    hasUpdate: Boolean(releaseCheck.data?.hasUpdate),
+    releaseNotes: releaseCheck.data?.releaseNotes ?? null,
+    releaseNotesHtml: releaseCheck.data?.releaseNotesHtml ?? null,
+    releaseUrl: releaseCheck.data?.releaseUrl ?? null,
+    publishedAt: releaseCheck.data?.publishedAt ?? null,
+    checking: releaseCheck.checking,
+    error: releaseCheck.error,
+  }
 
   const activeParentHref = useMemo(() => navigation.find((item) => isNavigationItemActive(pathname, item) && item.children)?.href ?? null, [navigation, pathname])
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => activeParentHref ? new Set([activeParentHref]) : new Set())

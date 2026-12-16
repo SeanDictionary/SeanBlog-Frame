@@ -1,5 +1,6 @@
 import packageJson from '@/../package.json'
 import { markdownToHtml } from '@/lib/content/markdown'
+import { createTtlCache } from '@/lib/services/ttl-cache'
 import { handleApiError, json } from '@/lib/api/response'
 import { requireAdmin } from '@/lib/auth.utils'
 
@@ -17,10 +18,8 @@ export type VersionCheckResult = {
   publishedAt: string | null
 }
 
-type CachedCheck = { result: VersionCheckResult; expiresAt: number }
-
-const CACHE_TTL_MS = 5 * 60_000
-let cache: CachedCheck | null = null
+// GitHub 未授权 API 每小时每 IP 60 次：结果缓存 5 分钟；失败不缓存，下次请求重试
+const releaseCheckCache = createTtlCache({ ttlMs: 5 * 60_000, name: 'release-check' })
 
 /** 简单语义化版本比较；无法解析的段视为 0。返回 -1/0/1。 */
 function compareSemver(left: string, right: string) {
@@ -81,13 +80,7 @@ export async function GET() {
   try {
     await requireAdmin()
 
-    const now = Date.now()
-    if (cache && cache.expiresAt > now) {
-      return json(cache.result)
-    }
-
-    const result = await performCheck()
-    cache = { result, expiresAt: now + CACHE_TTL_MS }
+    const result = await releaseCheckCache.get('latest', performCheck)
     return json(result)
   } catch (error) {
     return handleApiError(error)
