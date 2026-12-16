@@ -112,7 +112,7 @@ export function AdminToastProvider({ children }: { children: React.ReactNode }) 
     <AdminToastContext.Provider value={value}>
       {children}
       {toasts.length > 0 && (
-        <div className="fixed right-4 top-4 z-50 grid w-[min(calc(100vw-2rem),24rem)] gap-3" aria-live="polite" aria-atomic="false">
+        <div className="fixed right-4 top-4 z-[120] grid w-[min(calc(100vw-2rem),24rem)] gap-3" aria-live="polite" aria-atomic="false">
           {toasts.map((toast) => {
             const style = toastStyles[toast.level]
 

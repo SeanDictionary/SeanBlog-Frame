@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 import { Button } from '@/components/ui/button'
 
@@ -33,19 +34,25 @@ export function Dialog({ title, description, onClose, children, footer, maxWidth
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') onClose()
     }
+    // 锁定页面滚动；用 padding 补偿滚动条消失的宽度，避免布局横向抖动
     const previousOverflow = document.body.style.overflow
+    const previousPaddingRight = document.body.style.paddingRight
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth
     document.body.style.overflow = 'hidden'
+    if (scrollbarWidth > 0) document.body.style.paddingRight = `${scrollbarWidth}px`
     window.addEventListener('keydown', handleKeyDown)
     closeRef.current?.focus()
     return () => {
       document.body.style.overflow = previousOverflow
+      document.body.style.paddingRight = previousPaddingRight
       window.removeEventListener('keydown', handleKeyDown)
     }
   }, [onClose])
 
-  return (
+  // 通过 portal 挂到 body：不受父级层叠上下文（sticky 头部、侧边栏等）影响，始终位于页面最上层
+  return createPortal(
     <div
-      className="fixed inset-0 z-50 grid place-items-center bg-black/50 p-4"
+      className="fixed inset-0 z-[100] grid place-items-center bg-black/50 p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby={titleId}
@@ -66,7 +73,8 @@ export function Dialog({ title, description, onClose, children, footer, maxWidth
         {children && <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 text-sm">{children}</div>}
         {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-neutral-200 px-6 py-4 dark:border-neutral-800">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   )
 }
 
