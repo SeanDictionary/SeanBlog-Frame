@@ -140,6 +140,10 @@ export async function templateExists(slug: string, name: string): Promise<boolea
 
 // --- 白名单 helpers（纯函数，无 IO/异步） ---
 
+/** 块级 helper 的 this：模板上下文（含 asset helper 使用的 __assetBase） */
+type HelperThis = { __assetBase?: string } & Record<string, unknown>
+type HelperOptions = Handlebars.HelperOptions
+
 Handlebars.registerHelper('json', (obj: unknown) => {
   const s = JSON.stringify(obj ?? null)
   return s ? new Handlebars.SafeString(s.replace(/"/g, '&quot;')) : ''
@@ -167,36 +171,36 @@ Handlebars.registerHelper('truncate', (text: unknown, opts: { hash?: { length?: 
 
 Handlebars.registerHelper('t', (key: string) => ZH_DICT[key] ?? key)
 
-Handlebars.registerHelper('asset', function (this: any, p: string) {
+Handlebars.registerHelper('asset', function (this: HelperThis, p: string) {
   // 路径拼入查询串 value（?path=...），其中 '/' 本就合法，无需 encodeURIComponent。
   // 预编码会把 '/' 变成 %2F，一旦被 CDN/WAF 二次编码成 %252F，服务端解码后仍是 %2F 导致文件命中失败。
   // 交由路由层处理解码与兜底，这里保持原始路径最稳健。
   return this.__assetBase ? `${this.__assetBase}${p}` : p
 })
 
-Handlebars.registerHelper('eq', function (this: any, a: unknown, b: unknown, options: any) {
+Handlebars.registerHelper('eq', function (this: HelperThis, a: unknown, b: unknown, options: HelperOptions) {
   const res = a === b
   return options && options.fn ? (res ? options.fn(this) : options.inverse(this)) : res
 })
-Handlebars.registerHelper('ne', function (this: any, a: unknown, b: unknown, options: any) {
+Handlebars.registerHelper('ne', function (this: HelperThis, a: unknown, b: unknown, options: HelperOptions) {
   const res = a !== b
   return options && options.fn ? (res ? options.fn(this) : options.inverse(this)) : res
 })
-Handlebars.registerHelper('gt', function (this: any, a: unknown, b: unknown, options: any) {
+Handlebars.registerHelper('gt', function (this: HelperThis, a: unknown, b: unknown, options: HelperOptions) {
   const res = Number(a) > Number(b)
   return options && options.fn ? (res ? options.fn(this) : options.inverse(this)) : res
 })
-Handlebars.registerHelper('or', function (this: any, a: unknown, b: unknown, options: any) {
+Handlebars.registerHelper('or', function (this: HelperThis, a: unknown, b: unknown, options: HelperOptions) {
   const res = a || b
   return options && options.fn ? (res ? options.fn(this) : options.inverse(this)) : res
 })
-Handlebars.registerHelper('not', function (this: any, a: unknown, options: any) {
+Handlebars.registerHelper('not', function (this: HelperThis, a: unknown, options: HelperOptions) {
   const res = !a
   return options && options.fn ? (res ? options.fn(this) : options.inverse(this)) : res
 })
 
 /** 限制数组遍历条数：{{#limit arr 10}}...{{/limit}} */
-Handlebars.registerHelper('limit', function (this: any, arr: unknown, count: unknown, options: any) {
+Handlebars.registerHelper('limit', function (this: HelperThis, arr: unknown, count: unknown, options: HelperOptions) {
   if (!Array.isArray(arr) || arr.length === 0) return ''
   const n = Math.max(0, Number(count) || 0)
   if (n === 0) return ''

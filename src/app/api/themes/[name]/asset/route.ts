@@ -31,7 +31,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ name
     const { name: rawName } = await params
     const { searchParams } = new URL(request.url)
     const name = rawName === 'default' ? DEFAULT_THEME_NAME : assertThemeName(rawName)
-    let assetPath = searchParams.get('path') ?? ''
+    const assetPath = searchParams.get('path') ?? ''
 
     let asset = await tryReadThemeAsset(name, assetPath)
 

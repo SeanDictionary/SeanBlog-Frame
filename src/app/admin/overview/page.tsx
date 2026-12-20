@@ -29,7 +29,7 @@ const TREND_GRANULARITY_OPTIONS: Array<{ value: AnalyticsGranularity; label: str
 
 const RANGE_DAY_OPTIONS = [7, 30, 90, 180]
 
-function buildTrendGranularityOptions(params: Record<string, string | undefined>, current: AnalyticsGranularity): AnalyticsGranularityOption[] {
+function buildTrendGranularityOptions(params: Record<string, string | undefined>, _current: AnalyticsGranularity): AnalyticsGranularityOption[] {
   return TREND_GRANULARITY_OPTIONS.map((option) => {
     const search = new URLSearchParams()
     for (const [key, value] of Object.entries(params)) {

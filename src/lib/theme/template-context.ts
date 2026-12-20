@@ -5,7 +5,7 @@
 
 import type { Route } from 'next'
 
-import { unstable_cache, revalidateTag } from 'next/cache'
+import { unstable_cache } from 'next/cache'
 
 import { COMMENT_FORM_SETTINGS_KEY, fromPrismaArticleCommentsMode, normalizeCommentFormSettings } from '@/lib/comment-settings'
 import type { BaseCtx, HomeCtx, NotFoundCtx, PaginationCtx, PostCardCtx, PostCtx, SearchCtx, SeoCtx, SidebarData, SiteCtx, TaxonomyCtx, TaxonomyIndexCtx } from '@/lib/theme/theme-context-types'
@@ -257,7 +257,7 @@ export async function buildPostCtx(slug: string): Promise<PostCtx> {
         author: { '@type': 'Person', name: base.site.title, url: `${base.site.url}/` },
         publisher: { '@type': 'Organization', name: base.site.title, url: `${base.site.url}/`, ...(base.site.icon ? { logo: { '@type': 'ImageObject', url: absoluteUrl(base.site.icon, base.site.url) } } : {}) },
         ...(a.category ? { articleSection: a.category.name } : {}),
-        ...(a.tags?.length ? { keywords: a.tags.map((t: any) => t.name).filter(Boolean).join(', ') } : {}),
+        ...(a.tags?.length ? { keywords: a.tags.map((t) => t.name).filter(Boolean).join(', ') } : {}),
       },
     } as SeoCtx,
   }
@@ -357,7 +357,7 @@ function normalizePost(a: PublicArticleListItem): PostCardCtx {
     viewCount: a.viewCount,
     commentCount: a._count?.comments ?? 0,
     category: a.category,
-    tags: (a.tags ?? []).map((t: any) => ({ id: t.id ?? t.tag?.id, name: t.name ?? t.tag?.name, slug: t.slug ?? t.tag?.slug })),
+    tags: (a.tags ?? []).map((t) => ({ id: t.id, name: t.name, slug: t.slug })),
     url: `/articles/${a.slug}` as Route,
   }
 }

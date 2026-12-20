@@ -119,7 +119,7 @@ export async function syncUpdateRun(runId: string) {
   let state: UpdaterState
   try {
     state = await callUpdater(`/status?offset=${Math.max(0, Math.floor(stats.offset ?? 0))}`)
-  } catch (error) {
+  } catch {
     // updater 暂不可达（应用重启中 / 未启用）：保持 running，下次访问再同步
     return
   }

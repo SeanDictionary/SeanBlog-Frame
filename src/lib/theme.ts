@@ -489,24 +489,6 @@ export function compareSemver(left: string, right: string) {
   return 0
 }
 
-function validateTemplate(raw: unknown): ThemeTemplate {
-  const record = assertRecord(raw, 'template')
-
-  return {
-    template: typeof record.template === 'string' ? record.template : undefined,
-    layout: typeof record.layout === 'string' ? record.layout : undefined,
-    slots: Array.isArray(record.slots) ? record.slots.filter((slot): slot is string => typeof slot === 'string') : [],
-  }
-}
-
-function validatePart(raw: unknown): ThemePart {
-  const record = assertRecord(raw, 'part')
-
-  return {
-    blocks: Array.isArray(record.blocks) ? record.blocks.filter((block): block is string => typeof block === 'string') : [],
-  }
-}
-
 export async function readThemeManifest(themeName: string) {
   const slug = normalizeThemeName(themeName)
   const manifest = validateManifest(await readYamlFile(getThemeManifestPath(slug)), slug)

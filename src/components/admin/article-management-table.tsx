@@ -174,7 +174,7 @@ export function ArticleManagementTable({ articles, total, page, pageSize, pageCo
   const allSelected = articles.length > 0 && visibleSelectedCount === articles.length
   const selectedCount = selectedIds.size
   const selectedIdList = useMemo(() => [...selectedIds], [selectedIds])
-  const pageItems = useMemo(() => getPageItems(page, pageCount), [page, pageCount])
+  const _pageItems = useMemo(() => getPageItems(page, pageCount), [page, pageCount])
 
   function pageHrefFor(target: number) {
     const qs = createQueryString(filters, {
@@ -236,7 +236,8 @@ export function ArticleManagementTable({ articles, total, page, pageSize, pageCo
   function toggleArticle(id: string) {
     setSelectedIds((previous) => {
       const next = new Set(previous)
-      next.has(id) ? next.delete(id) : next.add(id)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
       return next
     })
   }

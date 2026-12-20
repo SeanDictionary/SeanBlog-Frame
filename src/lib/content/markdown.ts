@@ -11,8 +11,20 @@ import remarkParse from 'remark-parse'
 import remarkRehype from 'remark-rehype'
 import type { ShikiTransformer } from '@shikijs/types'
 import { visit } from 'unist-util-visit'
+import type { Node as UnistNode } from 'unist'
 import { getGithubRepo, languageColor } from '@/lib/content/github'
 import { unified } from 'unified'
+
+/** remark / rehype 插件访问的节点最小结构：unist 节点 + 卡片 / directive 节点的扩展字段 */
+type MarkdownNode = UnistNode & {
+  tagName?: string
+  properties?: Record<string, unknown>
+  children?: MarkdownNode[]
+  value?: string
+  name?: string
+  attributes?: Record<string, unknown>
+  data?: { hName?: string; hProperties?: Record<string, unknown> } & Record<string, unknown>
+}
 
 function getClassNames(value: unknown) {
   if (Array.isArray(value)) {
@@ -58,8 +70,8 @@ const CALLOUT_TYPES = new Set(['note', 'tip', 'important', 'warning', 'caution']
  * Handles both `:::callout{type=warning}` and `:::note` (bare directive name).
  */
 function remarkCalloutDirectives() {
-  return (tree: any) => {
-    visit(tree, (node: any) => {
+  return (tree: MarkdownNode) => {
+    visit(tree, (node: MarkdownNode) => {
       if (
         node.type !== 'containerDirective' &&
         node.type !== 'leafDirective' &&
@@ -156,16 +168,16 @@ async function githubRepoCard(attrs: Record<string, unknown>): Promise<string> {
 }
 
 function remarkCardDirectives() {
-  return async (tree: any) => {
+  return async (tree: MarkdownNode) => {
     // 收集需要处理的节点
-    const directiveTargets: { node: any }[] = []
-    const paragraphTargets: { node: any }[] = []
+    const directiveTargets: { node: MarkdownNode }[] = []
+    const paragraphTargets: { node: MarkdownNode }[] = []
 
-    visit(tree, (node: any) => {
+    visit(tree, (node: MarkdownNode) => {
       if (node.type === 'paragraph') {
         // 检查 paragraph 是否包含卡片指令
         const cardDirectives = node.children?.filter(
-          (c: any) => c.type === 'textDirective' && (c.name === 'github-repo' || c.name === 'friend-link')
+          (c: MarkdownNode) => c.type === 'textDirective' && (c.name === 'github-repo' || c.name === 'friend-link')
         ) || []
         if (cardDirectives.length > 0) {
           paragraphTargets.push({ node })
@@ -183,14 +195,14 @@ function remarkCardDirectives() {
     // 处理包含卡片指令的 paragraph
     await Promise.all(paragraphTargets.map(async ({ node: paragraph }) => {
       const hasNonCardNonBlank = paragraph.children?.some(
-        (c: any) =>
+        (c: MarkdownNode) =>
           !(c.type === 'textDirective' && (c.name === 'github-repo' || c.name === 'friend-link')) &&
-          !(c.type === 'text' && !c.value.trim())
+          !(c.type === 'text' && !(c.value ?? '').trim())
       )
 
       if (hasNonCardNonBlank) {
         // paragraph 包含普通文本，把卡片指令替换为 html，保留其他内容
-        const newChildren: any[] = []
+        const newChildren: MarkdownNode[] = []
         for (const child of paragraph.children || []) {
           if (child.type === 'textDirective' && (child.name === 'github-repo' || child.name === 'friend-link')) {
             const attrs = child.attributes || {}
@@ -311,8 +323,8 @@ const processor = unified()
   })
   .use(rehypeKatex)
   .use(function rehypeContentAttributes() {
-    return (tree: any) => {
-      visit(tree, (node: any) => {
+    return (tree: MarkdownNode) => {
+      visit(tree, (node: MarkdownNode) => {
         if (node.type !== 'element') return
         if (node.tagName === 'img') {
           node.properties = { loading: 'lazy', decoding: 'async', ...node.properties }

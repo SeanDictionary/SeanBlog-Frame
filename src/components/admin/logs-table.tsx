@@ -3,7 +3,7 @@
 import type { OperationLogResult } from '@prisma/client'
 import Link from 'next/link'
 import type { Route } from 'next'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { Badge } from '@/components/ui/badge'
 import { operationLogResultBadges } from '@/lib/status-labels'

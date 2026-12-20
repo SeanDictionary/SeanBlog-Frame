@@ -1,7 +1,6 @@
 import Link from 'next/link'
 import type { Route } from 'next'
 
-import { ExternalLink } from '@/components/common/external-link'
 import { CommentItemBody } from '@/components/admin/comment-item-body'
 import { CommentStatusBadge } from '@/components/admin/comment-status-badge'
 import { Card } from '@/components/ui/card'
@@ -9,10 +8,6 @@ import { formatDateTimeShort, formatDurationFull } from '@/lib/format'
 import type { VisitorComment } from '@/lib/services/analytics-service'
 import { getVisitorDetail } from '@/lib/services/analytics-service'
 import { VisitRecordTable } from '@/components/admin/analytics-dashboard'
-
-function isExternalUrl(value: string | null | undefined): value is string {
-  return typeof value === 'string' && /^https?:\/\//i.test(value)
-}
 
 function toDetailParts(value: string | null, labels: Record<string, string>): Array<{ label: string; value: string }> | null {
   if (!value) return null
@@ -79,9 +74,9 @@ export default async function VisitorDetailPage({
     <div className="mx-auto max-w-7xl">
       <header className="mb-8">
         <div className="mb-2 flex items-center gap-3">
-          <a href="/admin/visitors" className="text-sm text-neutral-500 transition-colors hover:text-neutral-900 dark:hover:text-neutral-100">
+          <Link href="/admin/visitors" className="text-sm text-neutral-500 transition-colors hover:text-neutral-900 dark:hover:text-neutral-100">
             <i className="fa-solid fa-arrow-left mr-2 text-xs" aria-hidden="true" />访客记录
-          </a>
+          </Link>
         </div>
         <p className="mb-2 text-sm text-neutral-500">数据分析 / 访客记录 / 详情</p>
         <h1 className="text-3xl font-semibold tracking-tight">访客详情</h1>

@@ -75,7 +75,7 @@ function buildLiveValues(schema: SettingsSchema, saved: Record<string, unknown>)
   return result
 }
 
-export function ThemesManager({ initialSettings, availableThemes, calloutPreset, activeThemeSlug, themeSettings }: ThemesManagerProps) {
+export function ThemesManager({ initialSettings, availableThemes, calloutPreset, themeSettings }: ThemesManagerProps) {
   const [confirmDialog, confirm] = useConfirm()
   const router = useRouter()
   const toast = useAdminToast()
@@ -389,7 +389,7 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
     const file = pendingImportFile
     if (!file) return
     const mode = importMode
-    const target = updateTarget
+    const _target = updateTarget
     setPendingImportFile(null)
     setImportSettingsMode('preserve')
     setUpdateTarget(null)
@@ -424,6 +424,8 @@ export function ThemesManager({ initialSettings, availableThemes, calloutPreset,
   function exportTheme(theme: ThemePackageSummary, includeSettings: boolean) {
     setExportTarget(null)
     const query = includeSettings ? '?includeSettings=true' : ''
+    // 下载文件（非页面导航），必须用 location.href
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.href = `/api/admin/themes/${encodeURIComponent(theme.slug)}${query}`
   }
 

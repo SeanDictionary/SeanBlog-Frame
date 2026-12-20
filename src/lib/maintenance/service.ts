@@ -1,6 +1,6 @@
 import { notFound } from '@/lib/api/errors'
 import { getPrisma } from '@/lib/prisma'
-import packageJson from '@/../package.json'
+import type { Prisma } from '@prisma/client'
 import { frameworkUpdateTasks, maintenanceTasks } from './registry'
 import { getRunningRunId, isTaskRunning, markInterruptedRuns } from './runner'
 import { syncRunningUpdateRuns } from '@/lib/services/update-service'
@@ -21,8 +21,8 @@ function compareSemver(left: string, right: string) {
   return 0
 }
 
-function toRunRecord(run: any): TaskRunRecord {
-  const { logs, ...rest } = run
+function toRunRecord(run: Omit<Prisma.MaintenanceTaskRunGetPayload<Record<string, never>>, 'logs'> & { logs?: unknown }): TaskRunRecord {
+  const { logs: _, ...rest } = run
   return { ...rest, stats: rest.stats ?? null }
 }
 

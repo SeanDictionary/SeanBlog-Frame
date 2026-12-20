@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 
 export type UpdateCheckState<T> = {
   data: T | null
@@ -47,10 +47,7 @@ export function useUpdateCheck<T>(options: UpdateCheckOptions): UpdateCheckState
   const deps = options.deps ? JSON.stringify(options.deps) : ''
   const [state, setState] = useState<UpdateCheckState<T>>(() => readStored<T>(storageKey))
   const inFlight = useRef(false)
-  const depsRef = useRef(deps)
-  depsRef.current = deps
-
-  async function run() {
+  const run = useCallback(async () => {
     if (inFlight.current) return
     inFlight.current = true
     setState((previous) => ({ ...previous, checking: true, error: false }))
@@ -66,9 +63,9 @@ export function useUpdateCheck<T>(options: UpdateCheckOptions): UpdateCheckState
     } finally {
       inFlight.current = false
     }
-  }
+  }, [url, storageKey])
 
-  useEffect(() => { void run() }, [url, deps])
+  useEffect(() => { void run() }, [run, deps])
 
   return { ...state, refresh: run }
 }

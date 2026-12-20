@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button'
 import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 
 import { useAdminToast } from '@/components/admin/admin-toast-provider'
 import { useConfirm } from '@/components/ui/dialog'
@@ -192,6 +193,7 @@ export function ArticleEditor({ article, categories, tags }: ArticleEditorProps)
   const isEditing = Boolean(article?.id)
   const defaultCategoryId = categories.find((category) => category.slug === DEFAULT_CATEGORY_SLUG)?.id ?? ''
   const [form, setForm] = useState<FormState>(() => getInitialState(article, defaultCategoryId))
+  const router = useRouter()
   const toast = useAdminToast()
   const [categoryOptions, setCategoryOptions] = useState(categories)
   const [tagOptions, setTagOptions] = useState(tags)
@@ -207,6 +209,9 @@ export function ArticleEditor({ article, categories, tags }: ArticleEditorProps)
   const [previewHtml, setPreviewHtml] = useState(article?.contentHtml ?? '')
   const [previewThemeCss, setPreviewThemeCss] = useState('')
   const [previewCalloutCss, setPreviewCalloutCss] = useState('')
+  // 供预览 effect 比较上次写入值，避免把 themeCss/calloutCss 加入依赖导致重复请求
+  const previewThemeCssRef = useRef(previewThemeCss)
+  const previewCalloutCssRef = useRef(previewCalloutCss)
   const [previewStatus, setPreviewStatus] = useState('预览会在输入后自动更新。')
   const [pendingDraft, setPendingDraft] = useState<DraftSnapshot | null>(null)
   const [lastDraftSavedAt, setLastDraftSavedAt] = useState<Date | null>(null)
@@ -221,6 +226,8 @@ export function ArticleEditor({ article, categories, tags }: ArticleEditorProps)
 
   const statusSummary = useMemo(() => {
     const labels = [statusLabels[form.status]]
+    // 定时发布状态依赖当前时间，渲染时读取一次；切到其他状态时组件重渲染会重新计算
+    // eslint-disable-next-line react-hooks/purity
     const now = Date.now()
     const publishedAt = form.publishedAt ? new Date(form.publishedAt).getTime() : null
 
@@ -375,10 +382,12 @@ export function ArticleEditor({ article, categories, tags }: ArticleEditorProps)
         }
 
         setPreviewHtml(data.html)
-        if (typeof data.themeCss === 'string' && data.themeCss !== previewThemeCss) {
+        if (typeof data.themeCss === 'string' && data.themeCss !== previewThemeCssRef.current) {
+          previewThemeCssRef.current = data.themeCss
           setPreviewThemeCss(data.themeCss)
         }
-        if (typeof data.calloutCss === 'string' && data.calloutCss !== previewCalloutCss) {
+        if (typeof data.calloutCss === 'string' && data.calloutCss !== previewCalloutCssRef.current) {
+          previewCalloutCssRef.current = data.calloutCss
           setPreviewCalloutCss(data.calloutCss)
         }
         setPreviewStatus('预览已更新。')
@@ -508,10 +517,11 @@ export function ArticleEditor({ article, categories, tags }: ArticleEditorProps)
     addPendingTag(value)
   }
 
-  function toggleTag(tagId: string) {
+  function _toggleTag(tagId: string) {
     setSelectedTags((previous) => {
       const next = new Set(previous)
-      next.has(tagId) ? next.delete(tagId) : next.add(tagId)
+      if (next.has(tagId)) next.delete(tagId)
+      else next.add(tagId)
       return next
     })
     markDirty()
@@ -764,7 +774,9 @@ export function ArticleEditor({ article, categories, tags }: ArticleEditorProps)
     return true
   }
 
-  function validateSchedule(mode: 'save' | 'publish' | 'keep') {
+  function validateSchedule(_mode: 'save' | 'publish' | 'keep') {
+    // 仅在保存 / 发布事件中调用
+    // eslint-disable-next-line react-hooks/purity
     const now = Date.now()
     let publishedAt: string | null = null
     let publishTime: number | null = null
@@ -834,7 +846,7 @@ export function ArticleEditor({ article, categories, tags }: ArticleEditorProps)
         allowNavigationRef.current = true
         dirtyRef.current = false
         setDirty(false)
-        window.location.assign('/admin/articles?saved=1')
+        router.push('/admin/articles?saved=1')
       } catch (error) {
         showError(error instanceof Error ? error.message : '保存失败。')
       }

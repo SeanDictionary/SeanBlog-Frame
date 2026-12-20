@@ -11,7 +11,6 @@
  * 因此在 pagehide / visibilitychange→hidden 时为当前页发送一个事件。
  */
 ;(function () {
-  var VISITOR_STORAGE_KEY = 'seanblog:analytics-visitor-id'
 
   // 为同源 POST 请求附加访客标识请求头（评论提交等），与访问事件共用同一 visitorId。
   // 放在统计脚本而非业务脚本里，业务脚本（enhance.js）的请求体保持只含业务字段。
@@ -29,7 +28,7 @@
           }
           init = Object.assign({}, init || {}, { headers: headers })
         }
-      } catch (e) {}
+      } catch {}
       return nativeFetch.call(this, input, init)
     }
   }
@@ -42,7 +41,7 @@
       if (!value) return null
       window.localStorage.setItem(VISITOR_STORAGE_KEY, value)
       return value
-    } catch (e) {
+    } catch {
       return null
     }
   }
@@ -56,7 +55,7 @@
         screenHeight: window.screen.height,
         devicePixelRatio: window.devicePixelRatio,
       })
-    } catch (e) {
+    } catch {
       return null
     }
   }
@@ -84,7 +83,7 @@
       if (!renderer) renderer = gl.getParameter(gl.RENDERER)
       var r = renderer ? String(renderer) : null
       return r ? normalizeGpu(r) : null
-    } catch (e) {
+    } catch {
       return null
     }
   }
@@ -101,7 +100,7 @@
       var gpu = getGpuInfo()
       if (gpu) data.gpu = gpu
       return JSON.stringify(data)
-    } catch (e) {
+    } catch {
       return null
     }
   }
@@ -147,7 +146,7 @@
         navigator.sendBeacon('/api/analytics/events', new Blob([body], { type: 'application/json' }))
         return
       }
-    } catch (e) {
+    } catch {
       // sendBeacon 不可用则回退 fetch
     }
 
@@ -158,7 +157,7 @@
         body: body,
         keepalive: true,
       })['catch'](function () {})
-    } catch (e) {
+    } catch {
       // 静默失败，不影响页面
     }
   }

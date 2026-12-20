@@ -9,7 +9,6 @@ import type { TaskContext, TaskDefinition, TaskLogEntry, TaskLogLevel } from './
 const MAX_MESSAGE_LENGTH = 4000
 const MAX_DATA_LENGTH = 4000
 const MAX_LOG_ENTRIES = 5000
-const FLUSH_INTERVAL_MS = 3000
 /** 运行中的记录超过该时长仍未结束，视为进程重启导致的中断 */
 const STALE_RUNNING_MS = 2 * 60 * 60 * 1000
 

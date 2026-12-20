@@ -2,7 +2,7 @@
 
 import type { Route } from 'next'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 
 import { ExternalLink } from '@/components/common/external-link'
 import { Badge } from '@/components/ui/badge'

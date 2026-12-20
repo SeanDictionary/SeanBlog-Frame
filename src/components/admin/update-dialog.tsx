@@ -66,10 +66,12 @@ export function UpdateDialog({ version }: { version: VersionInfo }) {
   }
 
   // 弹窗打开且处于运行中时轮询增量日志
+  // refreshStatus 只依赖 runId 与 refs；status/starting 变化时重建定时器
   useEffect(() => {
     if (!open) return
     if (!(status === 'running' || starting)) return
     const timer = setInterval(() => { void refreshStatus() }, POLL_INTERVAL_MS)
+    // refreshStatus 只读取 runId/offsetRef，二者变化时 status 也会变化并重建定时器
     return () => clearInterval(timer)
   }, [open, status, starting])
 
@@ -105,7 +107,7 @@ export function UpdateDialog({ version }: { version: VersionInfo }) {
   }
 
   const running = status === 'running' || starting
-  const finished = status === 'success' || status === 'failed'
+  const _finished = status === 'success' || status === 'failed'
 
   return (
     <>

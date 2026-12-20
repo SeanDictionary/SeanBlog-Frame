@@ -1,11 +1,10 @@
 import type { Metadata } from 'next'
 
 import { AdminPageHeader } from '@/components/ui/page-header'
-import { CommentStatus } from '@prisma/client'
+import { type CommentStatus } from '@prisma/client'
 
 import { commentStatusBadges } from '@/lib/status-labels'
-import type { Route } from 'next'
-import Link from 'next/link'
+import type {  } from 'next'
 
 import { CommentModeration } from '@/components/admin/comment-moderation'
 import { CommentFormSettingsManager } from '@/components/admin/comment-form-settings-manager'

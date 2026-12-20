@@ -5,8 +5,10 @@
  * 主题是 Handlebars 模板，这些类型不参与运行时，但描述了模板中可用的全部字段，
  * 供主题开发者在编辑器中获得补全与校验（见 docs/theme-development.md）。
  */
+import type { listPublicCategories } from '@/lib/services/category-service'
+import type { listPublicTags } from '@/lib/services/tag-service'
 import type { CommentThread } from '@/lib/services/comment-service'
-import type { PaginatedPublicArticles, PublicArticleDetail, PublicArticleListItem, PublicArticleNavigation } from '@/lib/services/article-service'
+import type { PublicArticleDetail, PublicArticleListItem, PublicArticleNavigation } from '@/lib/services/article-service'
 import type { PublicArticleSort } from '@/lib/validations/cms'
 
 export type SiteCtx = {
@@ -95,8 +97,8 @@ export type TaxonomyCtx = BaseCtx & {
 
 export type TaxonomyIndexCtx = BaseCtx & {
   page: 'categories' | 'tags'
-  categories?: Awaited<ReturnType<typeof import('@/lib/services/category-service').listPublicCategories>>['items']
-  tags?: Awaited<ReturnType<typeof import('@/lib/services/tag-service').listPublicTags>>['items']
+  categories?: Awaited<ReturnType<typeof listPublicCategories>>['items']
+  tags?: Awaited<ReturnType<typeof listPublicTags>>['items']
   pagination: PaginationCtx
   seo: SeoCtx
 }

@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation'
 import { useEffect } from 'react'
 
 /** 运行中详情页：每 5 秒刷新服务端数据，状态不再是运行中时停止。 */
-export function TaskRunRefresher({ runId, status }: { runId: string; status: string }) {
+export function TaskRunRefresher({ status }: { status: string }) {
   const router = useRouter()
   useEffect(() => {
     if (status !== 'running') return

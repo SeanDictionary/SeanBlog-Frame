@@ -20,10 +20,6 @@ export const BAIDU_MANUAL_PUSH_DEFAULT = 10
 
 export const INDEXNOW_KEY_PATTERN = /^[a-f0-9]{32}$/
 export const BAIDU_TOKEN_PATTERN = /^[A-Za-z0-9]{8,64}$/
-const INDEXNOW_ENDPOINT = 'https://api.indexnow.org/indexnow'
-const BAIDU_ENDPOINT = 'http://data.zz.baidu.com/urls'
-const PUSH_TIMEOUT_MS = 10_000
-
 export type PushEngine = 'indexnow' | 'baidu'
 export type PushResult = { engine: PushEngine; ok: boolean; status: number | null; submitted: number; detail: string }
 

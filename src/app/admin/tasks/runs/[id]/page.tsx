@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import type { Route } from 'next'
+import type {  } from 'next'
 import { notFound } from 'next/navigation'
 
 import { Badge } from '@/components/ui/badge'
@@ -48,7 +48,7 @@ export default async function AdminTaskRunPage({ params }: { params: Promise<{ i
             <p className="mb-2 text-sm text-neutral-500">后台管理 / 任务 / 运行详情</p>
             <h1 className="flex flex-wrap items-center gap-3 text-2xl font-semibold tracking-tight">{run.taskName}<Badge tone={taskRunStatusBadges[run.status].tone}>{taskRunStatusBadges[run.status].label}</Badge></h1>
           </div>
-          {run.status === 'running' && <TaskRunRefresher runId={run.id} status={run.status} />}
+          {run.status === 'running' && <TaskRunRefresher status={run.status} />}
         </div>
       </header>
 

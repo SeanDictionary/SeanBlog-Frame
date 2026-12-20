@@ -57,19 +57,6 @@ const REDIRECT_RULES_PLACEHOLDER = `[
   { "from": "/old-about", "to": "https://example.com/about", "enabled": false }
 ]`
 
-const EXCLUDED_SETTING_KEYS = new Set([
-  'activeTheme',
-  'siteName',
-  'siteDescription',
-  'siteUrl',
-  'siteIcon',
-  TITLE_TEMPLATE_SETTING_KEY,
-  'articleCommentsMode',
-  'commentModerationRules',
-  OPERATION_LOG_RETENTION_SETTING_KEY,
-  ...ANALYTICS_CONFIGS.map((item) => item.key),
-])
-
 function stringifyValue(value: unknown) {
   return typeof value === 'string' ? value : JSON.stringify(value, null, 2)
 }
@@ -146,27 +133,6 @@ export function SettingsManager({ initialSettings }: SettingsManagerProps) {
     }
 
     return data.settings
-  }
-
-  function save(key: string, rawValue: string, label?: string) {
-    startTransition(async () => {
-      let value: unknown = rawValue
-
-      try {
-        value = JSON.parse(rawValue)
-      } catch {
-        // Plain strings are valid setting values.
-      }
-
-      try {
-        const setting = await persistSetting(key, value)
-        setSettings((previous) => mergeSettings(previous, [setting]))
-        toast.success(label ? `${label}已保存。` : '设置已保存。')
-        router.refresh()
-      } catch (error) {
-        toast.error(error instanceof Error ? error.message : '保存失败。')
-      }
-    })
   }
 
   function saveMany(updates: SettingUpdate[], successMessage: string) {

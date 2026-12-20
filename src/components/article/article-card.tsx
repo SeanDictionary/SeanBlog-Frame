@@ -1,7 +1,7 @@
 import Link from 'next/link'
 import type { ReactNode } from 'react'
 
-import type { listPublicArticles } from '@/lib/services/article-service'
+import type {  } from '@/lib/services/article-service'
 
 type Article = {
   id: string
@@ -67,6 +67,7 @@ export function ArticleCard({ article, priority = false, renderTitle, renderExce
           </div>
 
           {article.coverImage && (
+            // eslint-disable-next-line @next/next/no-img-element -- 外部 / 用户上传图片，不经过 next/image 优化
             <img
               src={article.coverImage}
               alt=""

@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto'
-import { AnalyticsDimension } from '@prisma/client'
+import type { AnalyticsDimension } from '@prisma/client'
 import { Prisma } from '@prisma/client'
 
 import { getCountryByIp, isPrivateIp } from '@/lib/geoip'
@@ -9,7 +8,7 @@ import { getPrisma } from '@/lib/prisma'
 import { pageMeta, paginate } from '@/lib/services/shared'
 import { getPublicArticleWhere } from '@/lib/services/article-visibility'
 import { getSiteSettingsMap } from '@/lib/services/setting-service'
-import type { AnalyticsEventInput, AnalyticsQuery, AnalyticsVisitorQuery } from '@/lib/validations/cms'
+import type { AnalyticsEventInput, AnalyticsVisitorQuery } from '@/lib/validations/cms'
 
 export type AnalyticsGranularity = 'day' | 'week' | 'month'
 export type AnalyticsTrendPoint = {
@@ -75,16 +74,10 @@ type OverviewOptions = {
   trendGranularity: AnalyticsGranularity
 }
 
-const DEFAULT_RANGE_DAYS = 30
 const DEFAULT_ANALYTICS_RANGE_DAYS = 180
 
 function toBoolean(value: unknown, fallback: boolean) {
   return typeof value === 'boolean' ? value : fallback
-}
-
-function toNumber(value: unknown, fallback: number) {
-  const number = typeof value === 'number' ? value : Number(value)
-  return Number.isFinite(number) ? number : fallback
 }
 
 function clamp(value: number, min: number, max: number) {
@@ -92,8 +85,6 @@ function clamp(value: number, min: number, max: number) {
 }
 
 function normalizeSettings(settings: Record<string, unknown>): AnalyticsSettings {
-  const retentionDays = DEFAULT_ANALYTICS_RANGE_DAYS
-
   return {
     analyticsEnabled: toBoolean(settings.analyticsEnabled, true),
     analyticsCollectIp: toBoolean(settings.analyticsCollectIp, false),
@@ -107,11 +98,6 @@ function normalizeSettings(settings: Record<string, unknown>): AnalyticsSettings
 
 async function getAnalyticsSettings() {
   return normalizeSettings(await getSiteSettingsMap())
-}
-
-function hashValue(value?: string | null) {
-  if (!value) return null
-  return createHash('sha256').update(value).digest('hex')
 }
 
 function startOfDay(date: Date) {
@@ -167,13 +153,6 @@ function generateGranularityKeys(start: Date, end: Date, granularity: AnalyticsG
   return keys
 }
 
-function getRange(query: AnalyticsQuery) {
-  const end = query.end ? addDays(startOfDay(query.end), 1) : addDays(startOfDay(new Date()), 1)
-  const start = query.start ? startOfDay(query.start) : addDays(end, -DEFAULT_RANGE_DAYS)
-
-  return { start, end }
-}
-
 function getRangeForDays(days: number) {
   const end = addDays(startOfDay(new Date()), 1)
   return { start: addDays(end, -days), end }
@@ -182,30 +161,6 @@ function getRangeForDays(days: number) {
 function getYesterdayRange() {
   const today = startOfDay(new Date())
   return { start: addDays(today, -1), end: today }
-}
-
-function buildWhere(query: AnalyticsQuery): Prisma.AnalyticsEventWhereInput {
-  const { start, end } = getRange(query)
-  const where: Prisma.AnalyticsEventWhereInput = {
-    createdAt: {
-      gte: start,
-      lt: end,
-    },
-  }
-
-  if (query.dimension === 'article' && query.slug) {
-    where.article = { slug: query.slug }
-  }
-
-  if (query.dimension === 'category' && query.slug) {
-    where.category = { slug: query.slug }
-  }
-
-  if (query.dimension === 'tag' && query.slug) {
-    where.tag = { slug: query.slug }
-  }
-
-  return where
 }
 
 function whereForDateRange(start?: Date, end?: Date): Prisma.AnalyticsEventWhereInput {
@@ -287,13 +242,6 @@ function serializeVisitRecord(event: AnalyticsEventWithContent): AnalyticsVisitR
     durationSeconds: event.durationSeconds,
     browserFingerprint: event.browserFingerprint,
     hardware: event.hardware,
-  }
-}
-
-function summarizeEvents(events: Array<{ visitorId: string | null }>) {
-  return {
-    views: events.length,
-    visitors: new Set(events.map((event) => event.visitorId).filter(Boolean)).size,
   }
 }
 
@@ -763,7 +711,6 @@ function visitToCsvRow(visit: AnalyticsVisitRecord) {
 
 
 export async function exportAnalyticsVisitorsCsv(query: AnalyticsVisitorQuery) {
-  const settings = await getAnalyticsSettings()
   const end = query.end ? addDays(startOfDay(query.end), 1) : addDays(startOfDay(new Date()), 1)
   const start = query.start ? startOfDay(query.start) : addDays(end, -DEFAULT_ANALYTICS_RANGE_DAYS)
   const result = await getAnalyticsVisitors({ ...query, start, end, page: 1, pageSize: 10000 })

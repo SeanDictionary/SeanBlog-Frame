@@ -26,15 +26,13 @@ import { createZip, readZip } from '@/lib/content/zip'
 import { UPLOADS_DIR, resolveUploadPathFromUrl, writeUniqueFile } from '@/lib/media/storage'
 import { getPublicArticleWhere } from '@/lib/services/article-visibility'
 import { getPrisma } from '@/lib/prisma'
-import { parseSearchTerms, textIncludesAllSearchTerms } from '@/lib/search'
+import { parseSearchTerms } from '@/lib/search'
 import {
   adminArticleDetailSelect,
-  adminArticleSearchSelect,
   adminArticleSummarySelect,
   pageMeta,
   paginate,
   publicArticleDetailSelect,
-  publicArticleSearchSelect,
   publicArticleSummarySelect,
   serializeArticleTags,
 } from '@/lib/services/shared'
@@ -44,10 +42,6 @@ type PrismaExecutor = ReturnType<typeof getPrisma> | Prisma.TransactionClient
 type ArticleContentSource = {
   contentPath: string | null
   contentMarkdown: string | null
-}
-
-type ArticleWithTags<T> = T & {
-  tags: Array<{ tag: { id: string; name: string; slug: string; description: string | null } }>
 }
 
 type PublicArticleSummaryRecord = Prisma.ArticleGetPayload<{ select: typeof publicArticleSummarySelect }>
@@ -314,7 +308,6 @@ async function syncArticleTags(articleId: string, tagIds: string[], client: Pris
   }
 }
 
-const SEARCH_CANDIDATE_LIMIT = 200
 const ARTICLE_EXPORT_LIMIT = 100
 const ARTICLE_ARCHIVE_MAX_BYTES = 25 * 1024 * 1024
 const ARTICLE_ARCHIVE_MAX_UNCOMPRESSED_BYTES = 80 * 1024 * 1024
@@ -833,36 +826,6 @@ function getAdminArticleOrderBy(sort: AdminArticleSort, order: 'asc' | 'desc'): 
   }
 
   return [{ [sort]: order }, { updatedAt: 'desc' }]
-}
-
-async function articleMatchesQuery(
-  article: ArticleContentSource & {
-    title: string
-    excerpt: string | null
-    category?: { name: string; slug: string } | null
-    tags?: Array<{ tag?: { name: string; slug: string }; name?: string; slug?: string }>
-  },
-  searchTerms: string[],
-) {
-  const tagText = article.tags
-    ?.map((item) => {
-      const tag = item.tag ?? item
-      return `${tag.name ?? ''} ${tag.slug ?? ''}`
-    })
-    .join(' ') ?? ''
-  const searchableMetadata = [
-    article.title,
-    article.excerpt,
-    article.category?.name,
-    article.category?.slug,
-    tagText,
-  ].filter(Boolean).join(' ')
-
-  if (textIncludesAllSearchTerms(searchableMetadata, searchTerms)) {
-    return true
-  }
-
-  return textIncludesAllSearchTerms(await readMarkdownFromStorage(article), searchTerms)
 }
 
 export async function listPublicArticles(input: { page: number; pageSize: number; category?: string; tag?: string; sort?: PublicArticleSort; hidePages?: boolean }): Promise<PaginatedPublicArticles> {

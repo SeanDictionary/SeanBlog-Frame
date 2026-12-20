@@ -9,23 +9,6 @@
  */
 ;(function () {
   // 与 analytics.js / lib/client/identity.ts 共用同一个 key，使评论与访问记录归属同一访客。
-  var VISITOR_STORAGE_KEY = 'seanblog:analytics-visitor-id'
-
-  function getVisitorId() {
-    try {
-      var existing = window.localStorage.getItem(VISITOR_STORAGE_KEY)
-      if (existing) return existing
-      var value = window.crypto && window.crypto.randomUUID ? window.crypto.randomUUID() :
-        'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, function (c) {
-          var r = (Math.random() * 16) | 0
-          return (c === 'x' ? r : (r & 0x3) | 0x8).toString(16)
-        })
-      window.localStorage.setItem(VISITOR_STORAGE_KEY, value)
-      return value
-    } catch (e) {
-      return ''
-    }
-  }
 
   function ready(fn) {
     if (document.readyState !== 'loading') fn()
@@ -187,7 +170,7 @@
               if (st === 'APPROVED') {
                 var target = f.getAttribute('data-sb-comment-target')
                 setTimeout(function () {
-                  if (target) { try { location.hash = target.replace(/^#/, '') } catch (e) {} }
+                  if (target) { try { location.hash = target.replace(/^#/, '') } catch {} }
                   location.reload()
                 }, 900)
               }

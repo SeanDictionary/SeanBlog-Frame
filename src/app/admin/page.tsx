@@ -212,7 +212,7 @@ export default async function AdminDashboardPage() {
     getSiteSettingsMap(),
   ])
 
-  const totalArticleHeat = articleHeatTotal._sum.viewCount ?? 0
+  const _totalArticleHeat = articleHeatTotal._sum.viewCount ?? 0
   const siteViews = totalViews._sum.views ?? 0
   const commentAutoApprove = normalizeCommentModerationRules(settings[COMMENT_MODERATION_RULES_SETTING_KEY]).autoApprove
   const trend = getLast30DaysTrend(recentAnalyticsEvents)
