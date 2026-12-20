@@ -62,9 +62,9 @@ model Article {
   excerpt               String?
   excerptAuto           Boolean             @default(false)
   contentPath           String?
-  legacyContentMarkdown String?             @map("contentMarkdown")
-  legacyContentHtml     String?             @map("contentHtml")
-  searchText            String?             @map("search_text")
+  contentMarkdown       String?
+  contentHtml           String?
+  searchText            String?
   coverImage            String?
   status                ArticleStatus       @default(DRAFT)
   commentsMode          ArticleCommentsMode @default(ENABLED)
@@ -139,8 +139,8 @@ model ArticleRevision {
   articleId             String
   article               Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
   contentPath           String?
-  legacyContentMarkdown String?  @map("contentMarkdown")
-  legacyContentHtml     String?  @map("contentHtml")
+  contentMarkdown       String?
+  contentHtml           String?
   title                 String
   version               Int
   changeNote            String?
@@ -253,11 +253,18 @@ enum OperationLogResult {
   FAILURE
 }
 
+enum OperationActorType {
+  admin
+  system
+  guest
+  visitor
+}
+
 model OperationLog {
   id                 String             @id @default(cuid())
   actorId            String?
   actorName          String?
-  actorType          String
+  actorType          OperationActorType
   module             String
   action             String
   targetType         String?
@@ -284,12 +291,23 @@ model OperationLog {
 
 // 维护任务（随框架版本发布的内容迁移 / 维护脚本）的一次运行记录。
 // 平台操作日志只记任务的启动与结果，完整输出（逐条日志、统计、错误）保存在这里。
+enum MaintenanceTaskTrigger {
+  manual
+}
+
+enum MaintenanceTaskRunStatus {
+  running
+  success
+  failed
+  interrupted
+}
+
 model MaintenanceTaskRun {
   id         String    @id @default(cuid())
   taskKey    String
   taskName   String
-  trigger    String // manual
-  status     String // running | success | failed | interrupted
+  trigger    MaintenanceTaskTrigger @default(manual)
+  status     MaintenanceTaskRunStatus
   appVersion String
   actorId    String?
   actorName  String?
@@ -304,4 +322,12 @@ model MaintenanceTaskRun {
 
   @@index([taskKey, startedAt])
   @@index([status, startedAt])
+}
+
+// 任务运行锁：同一任务同一时间只允许一个运行（taskKey 为主键，插入冲突即表示已在运行）。
+// 启动时插入，结束时删除；运行记录本身保存在 MaintenanceTaskRun。
+model MaintenanceTaskLock {
+  taskKey   String   @id
+  runId     String
+  createdAt DateTime @default(now())
 }

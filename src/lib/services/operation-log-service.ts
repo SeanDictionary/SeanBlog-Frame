@@ -1,4 +1,4 @@
-import type { Prisma } from '@prisma/client'
+import type { OperationActorType, Prisma } from '@prisma/client'
 
 import { ApiError } from '@/lib/api/errors'
 import { ZodError } from 'zod'
@@ -11,7 +11,7 @@ import type { OperationLogQuery } from '@/lib/validations/cms'
 type OperationActor = {
   id?: string | null
   name?: string | null
-  type?: string
+  type?: OperationActorType
 }
 
 type OperationMetadata = Prisma.InputJsonObject
@@ -46,7 +46,7 @@ function resolveOperationValue<T, V>(value: V | ((result: T) => V) | undefined, 
   return typeof value === 'function' ? (value as (result: T) => V)(result) : value
 }
 
-export function adminLogActor(session: { user?: { id?: string | null; name?: string | null } } | null) {
+export function adminLogActor(session: { user?: { id?: string | null; name?: string | null } } | null): OperationActor {
   return {
     id: session?.user?.id ?? null,
     name: session?.user?.name ?? null,

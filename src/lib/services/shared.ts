@@ -27,7 +27,7 @@ export const publicArticleSummarySelect = {
   slug: true,
   excerpt: true,
   contentPath: true,
-  legacyContentMarkdown: true,
+  contentMarkdown: true,
   coverImage: true,
   isPinned: true,
   publishedAt: true,
@@ -72,8 +72,8 @@ export const publicArticleDetailSelect = {
   title: true,
   slug: true,
   contentPath: true,
-  legacyContentMarkdown: true,
-  legacyContentHtml: true,
+  contentMarkdown: true,
+  contentHtml: true,
   excerpt: true,
   coverImage: true,
   metaTitle: true,
@@ -144,7 +144,7 @@ export const adminArticleSummarySelect = {
 export const adminArticleSearchSelect = {
   ...adminArticleSummarySelect,
   contentPath: true,
-  legacyContentMarkdown: true,
+  contentMarkdown: true,
 } satisfies Prisma.ArticleSelect
 
 const articleRevisionSummarySelect = {
@@ -160,7 +160,7 @@ export const adminArticleDetailSelect = {
   title: true,
   slug: true,
   contentPath: true,
-  legacyContentMarkdown: true,
+  contentMarkdown: true,
   excerpt: true,
   coverImage: true,
   status: true,

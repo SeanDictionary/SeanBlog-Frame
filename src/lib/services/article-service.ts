@@ -43,7 +43,7 @@ import type { AdminArticleSort, ArticleBulkActionInput, ArticleImportInput, Arti
 type PrismaExecutor = ReturnType<typeof getPrisma> | Prisma.TransactionClient
 type ArticleContentSource = {
   contentPath: string | null
-  legacyContentMarkdown: string | null
+  contentMarkdown: string | null
 }
 
 type ArticleWithTags<T> = T & {
@@ -160,14 +160,14 @@ async function readMarkdownFromStorage(article: ArticleContentSource) {
     try {
       return await readArticleMarkdown(article.contentPath)
     } catch (error) {
-      if (article.legacyContentMarkdown === null) {
+      if (article.contentMarkdown === null) {
         throw error
       }
     }
   }
 
-  if (article.legacyContentMarkdown !== null) {
-    return article.legacyContentMarkdown
+  if (article.contentMarkdown !== null) {
+    return article.contentMarkdown
   }
 
   throw badRequest('Article content is unavailable.')
@@ -176,7 +176,7 @@ async function readMarkdownFromStorage(article: ArticleContentSource) {
 function withoutContentSource<
   T extends ArticleContentSource & { tags: Array<{ tag: { id: string; name: string; slug: string; description: string | null } }> }
 >(article: T): Omit<T, keyof ArticleContentSource | 'tags'> & { tags: Array<{ id: string; name: string; slug: string; description: string | null }> } {
-  const { contentPath: _contentPath, legacyContentMarkdown: _legacyContentMarkdown, tags, ...rest } = article
+  const { contentPath: _contentPath, contentMarkdown: _contentMarkdown, tags, ...rest } = article
 
   return {
     ...rest,
@@ -216,10 +216,10 @@ async function getAdminArticleRecord(id: string) {
 
 async function withPublicArticleContent(article: NonNullable<Awaited<ReturnType<typeof getPublicArticleRecord>>>) {
   // 优先用已渲染的 contentHtml（保存时生成），避免每请求重渲染 Shiki
-  if (article.legacyContentHtml) {
+  if (article.contentHtml) {
     return {
       ...withoutContentSource(article),
-      contentHtml: article.legacyContentHtml,
+      contentHtml: article.contentHtml,
     }
   }
   // 回退：旧文章无 contentHtml 时实时渲染（迁移后此分支可移除）
@@ -681,7 +681,7 @@ async function createArticleInTransaction(input: ArticleInput, client: Prisma.Tr
   // searchText 为 NULL（搜索基于该列 ILIKE，搜不到）。
   const contentHtml = await markdownToHtml(input.contentMarkdown)
   const searchText = buildSearchText(article.title, input.excerpt ?? '', input.contentMarkdown)
-  await client.article.update({ where: { id: article.id }, data: { contentPath, legacyContentHtml: contentHtml, searchText, ...(input.updatedAt ? { updatedAt: input.updatedAt } : {}) } })
+  await client.article.update({ where: { id: article.id }, data: { contentPath, contentHtml: contentHtml, searchText, ...(input.updatedAt ? { updatedAt: input.updatedAt } : {}) } })
 
   const revision = await client.articleRevision.create({
     data: {
@@ -1204,7 +1204,7 @@ export async function backfillArticleSearchContent(options: { force?: boolean; l
   const prisma = getPrisma()
   const where: Prisma.ArticleWhereInput = options.force
     ? {}
-    : { OR: [{ searchText: null }, { legacyContentHtml: null }] }
+    : { OR: [{ searchText: null }, { contentHtml: null }] }
 
   const articles = await prisma.article.findMany({
     where,
@@ -1213,9 +1213,9 @@ export async function backfillArticleSearchContent(options: { force?: boolean; l
       title: true,
       excerpt: true,
       contentPath: true,
-      legacyContentMarkdown: true,
+      contentMarkdown: true,
       searchText: true,
-      legacyContentHtml: true,
+      contentHtml: true,
     },
     take: options.limit,
     orderBy: { createdAt: 'asc' },
@@ -1226,7 +1226,7 @@ export async function backfillArticleSearchContent(options: { force?: boolean; l
   const errors: Array<{ id: string; title: string; reason: string }> = []
 
   for (const article of articles) {
-    if (!options.force && article.searchText != null && article.legacyContentHtml != null) {
+    if (!options.force && article.searchText != null && article.contentHtml != null) {
       skipped++
       continue
     }
@@ -1324,7 +1324,7 @@ export async function getAdminArticleRevision(articleId: string, revisionId: str
       version: true,
       changeNote: true,
       contentPath: true,
-      legacyContentMarkdown: true,
+      contentMarkdown: true,
       createdAt: true,
     },
   })
@@ -1376,7 +1376,7 @@ export async function createArticle(input: ArticleInput) {
 
     await prisma.article.update({
       where: { id: article.id },
-      data: { contentPath, legacyContentHtml: contentHtml, searchText },
+      data: { contentPath, contentHtml: contentHtml, searchText },
     })
     await createRevision(article.id, article.title, input.contentMarkdown, input.changeNote ?? 'Initial version')
 
@@ -1411,7 +1411,7 @@ export async function updateArticle(id: string, input: ArticleUpdateInput) {
       id: true,
       title: true,
       contentPath: true,
-      legacyContentMarkdown: true,
+      contentMarkdown: true,
       updatedAt: true,
     },
   })
@@ -1449,7 +1449,7 @@ export async function updateArticle(id: string, input: ArticleUpdateInput) {
           // 显式写回旧值可覆盖 Prisma 的 @updatedAt 自动刷新
           ...(contentTouched ? {} : { updatedAt: existing.updatedAt }),
           ...(contentPath ? { contentPath } : {}),
-          ...(contentHtml ? { legacyContentHtml: contentHtml } : {}),
+          ...(contentHtml ? { contentHtml: contentHtml } : {}),
           ...(searchText ? { searchText } : {}),
         },
       })
@@ -1544,7 +1544,7 @@ async function ensureSearchIndexWarmed() {
 
   const rows = await prisma.article.findMany({
     where: nullWhere,
-    select: { id: true, title: true, excerpt: true, contentPath: true, legacyContentMarkdown: true },
+    select: { id: true, title: true, excerpt: true, contentPath: true, contentMarkdown: true },
   })
 
   let filled = 0
@@ -1552,7 +1552,7 @@ async function ensureSearchIndexWarmed() {
     try {
       const markdown = await readMarkdownFromStorage(row)
       const text = buildSearchText(row.title, row.excerpt ?? '', markdown)
-      await prisma.$executeRaw`UPDATE "Article" SET "search_text" = ${text} WHERE "id" = ${row.id}`
+      await prisma.$executeRaw`UPDATE "Article" SET "searchText" = ${text} WHERE "id" = ${row.id}`
       filled++
     } catch {
       // 单行失败不阻断搜索，跳过该行（下次搜索会重试）
@@ -1614,7 +1614,7 @@ export type RerenderSource = {
   title: string
   excerpt: string | null
   contentPath: string | null
-  legacyContentMarkdown: string | null
+  contentMarkdown: string | null
 }
 
 /**
@@ -1626,7 +1626,7 @@ export async function rerenderArticleContent(article: RerenderSource) {
   const contentHtml = await markdownToHtml(markdown)
   const searchText = buildSearchText(article.title, article.excerpt ?? '', markdown)
   // raw SQL 只写这两列：绕过 Prisma 的 @updatedAt，避免维护性操作改动文章更新时间
-  await getPrisma().$executeRaw`UPDATE "Article" SET "contentHtml" = ${contentHtml}, "search_text" = ${searchText} WHERE "id" = ${article.id}`
+  await getPrisma().$executeRaw`UPDATE "Article" SET "contentHtml" = ${contentHtml}, "searchText" = ${searchText} WHERE "id" = ${article.id}`
   return { contentLength: contentHtml.length, searchLength: searchText.length }
 }
 
@@ -1648,7 +1648,7 @@ export async function recalculateArticleExcerpt(article: RerenderSource & { exce
 /** 维护任务用的文章清单（只含重渲染 / 重算摘要需要的字段）。 */
 export async function listArticlesForMaintenance() {
   return getPrisma().article.findMany({
-    select: { id: true, slug: true, title: true, excerpt: true, excerptAuto: true, contentPath: true, legacyContentMarkdown: true },
+    select: { id: true, slug: true, title: true, excerpt: true, excerptAuto: true, contentPath: true, contentMarkdown: true },
     orderBy: { createdAt: 'asc' },
   })
 }

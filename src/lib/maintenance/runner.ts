@@ -1,6 +1,8 @@
 import { adminLogActor } from '@/lib/services/operation-log-service'
+import { randomUUID } from 'node:crypto'
+
 import { getPrisma } from '@/lib/prisma'
-import type { Prisma } from '@prisma/client'
+import { Prisma } from '@prisma/client'
 import packageJson from '@/../package.json'
 import type { TaskContext, TaskDefinition, TaskLogEntry, TaskLogLevel } from './types'
 
@@ -82,6 +84,20 @@ export async function startTask(
 ): Promise<{ runId: string }> {
   if (running.has(task.key)) throw new Error(`任务「${task.name}」正在运行中。`)
   const prisma = getPrisma()
+  // 数据库级锁：taskKey 为主键，已在运行时插入会抛 P2002，多实例部署也不会重复启动
+  // 进程重启会留下孤儿锁：没有运行中的记录时先清掉，再重新加锁
+  if (await prisma.maintenanceTaskRun.count({ where: { taskKey: task.key, status: 'running' } }) === 0) {
+    await prisma.maintenanceTaskLock.deleteMany({ where: { taskKey: task.key } })
+  }
+  const lockRunId = randomUUID()
+  try {
+    await prisma.maintenanceTaskLock.create({ data: { taskKey: task.key, runId: lockRunId } })
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+      throw new Error(`任务「${task.name}」正在运行中。`)
+    }
+    throw error
+  }
   const run = await prisma.maintenanceTaskRun.create({
     data: {
       taskKey: task.key,
@@ -151,6 +167,7 @@ async function execute(task: TaskDefinition, runId: string, actor: { id?: string
     result = { status: 'failed', error: message }
   } finally {
     running.delete(task.key)
+    await prisma.maintenanceTaskLock.deleteMany({ where: { taskKey: task.key, runId } }).catch(() => undefined)
   }
 
   await flushStats(result)

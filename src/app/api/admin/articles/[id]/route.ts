@@ -41,7 +41,7 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
         fields: Object.keys(input),
         changes: before
           ? diffChanges(before as unknown as Record<string, unknown>, updatedArticle as unknown as Record<string, unknown>, {
-            ignore: ['updatedAt', 'contentHtml', 'legacyContentHtml', 'searchText', 'viewCount', 'visitorCount', 'tags', 'category', 'revisions', 'contentPath'],
+            ignore: ['updatedAt', 'contentHtml', 'contentHtml', 'searchText', 'viewCount', 'visitorCount', 'tags', 'category', 'revisions', 'contentPath'],
           })
           : null,
         ...(input.contentMarkdown !== undefined ? { contentMarkdown: { fromLength: before?.contentMarkdown?.length ?? null, toLength: input.contentMarkdown.length } } : {}),
