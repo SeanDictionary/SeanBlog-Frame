@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "SeanBlog Frame 后端 API",
-    "version": "0.1.0",
+    "version": "0.7.9",
     "description": "SeanBlog Frame 后端 API 的 OpenAPI 规范。项目采用单管理员模式：公开接口无需认证，/api/admin/* 接口需要有效的 Auth.js 会话 Cookie。文章 Markdown 保存在 content/articles/{articleId}/index.md；PostgreSQL 保存文章元数据与相对内容路径。前台公开页面由 (public) 路由组通过 Handlebars 主题模板渲染为 HTML，不在本规范内。"
   },
   "servers": [
@@ -67,6 +67,14 @@
     {
       "name": "后台工具",
       "description": "需要管理员会话的辅助校验接口（主题 CSS 校验）。"
+    },
+    {
+      "name": "后台任务",
+      "description": "需要管理员会话的维护任务列表、启动运行、运行历史与详情接口。"
+    },
+    {
+      "name": "后台版本与更新",
+      "description": "需要管理员会话的框架版本检查、一键更新 / 回退接口，以及公开的 IndexNow key 文件。"
     }
   ],
   "components": {
@@ -1891,6 +1899,73 @@
       "AnalyticsCsvExport": {
         "type": "string",
         "description": "按筛选条件导出的 CSV 文本，包含访问时间、路径、内容维度、访问时长及已启用的隐私字段。"
+      },
+      "TaskRun": {
+        "type": "object",
+        "description": "维护任务的一次运行记录（不含日志正文，日志见 /api/admin/tasks/runs/{id}）",
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "taskKey": {
+            "type": "string"
+          },
+          "taskName": {
+            "type": "string"
+          },
+          "trigger": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "running",
+              "success",
+              "failed",
+              "interrupted"
+            ]
+          },
+          "appVersion": {
+            "type": "string"
+          },
+          "actorId": {
+            "type": "string",
+            "nullable": true
+          },
+          "actorName": {
+            "type": "string",
+            "nullable": true
+          },
+          "startedAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "finishedAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true
+          },
+          "durationMs": {
+            "type": "integer",
+            "nullable": true
+          },
+          "summary": {
+            "type": "string",
+            "nullable": true
+          },
+          "error": {
+            "type": "string",
+            "nullable": true
+          },
+          "stats": {
+            "type": "object",
+            "nullable": true,
+            "additionalProperties": true
+          },
+          "logCount": {
+            "type": "integer"
+          }
+        }
       }
     },
     "responses": {
@@ -3034,44 +3109,6 @@
         ]
       }
     },
-    "/api/admin/version": {
-      "get": {
-        "tags": [
-          "后台系统"
-        ],
-        "summary": "检查 Frame 版本更新",
-        "description": "读取当前 package.json 版本，拉取 GitHub SeanDictionary/SeanBlog-Frame 的 latest release tag，做 semver 比较。带 5 分钟内存缓存。",
-        "security": [
-          {
-            "adminSession": []
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "版本检查结果。",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "current": { "type": "string" },
-                    "latest": { "type": "string", "nullable": true },
-                    "hasUpdate": { "type": "boolean" },
-                    "checkedAt": { "type": "string", "format": "date-time" }
-                  }
-                }
-              }
-            }
-          },
-          "401": {
-            "$ref": "#/components/responses/Unauthorized"
-          },
-          "500": {
-            "$ref": "#/components/responses/InternalServerError"
-          }
-        }
-      }
-    },
     "/api/admin/tags": {
       "get": {
         "tags": [
@@ -3864,12 +3901,20 @@
             "$ref": "#/components/parameters/PageSize"
           },
           {
-            "name": "q",
+            "name": "category",
             "in": "query",
-            "description": "按文件名或存储路径模糊搜索（大小写不敏感）。",
             "schema": {
-              "type": "string"
-            }
+              "type": "string",
+              "enum": [
+                "images",
+                "videos",
+                "audio",
+                "documents",
+                "archives",
+                "other"
+              ]
+            },
+            "allowEmptyValue": true
           }
         ]
       }
@@ -4335,7 +4380,7 @@
         },
         "requestBody": {
           "required": true,
-          "description": "multipart/form-data：file 为主题 .zip；settingsMode 可选 ignore/preserve/restore；mode 可选 install（默认，slug 已存在则报冲突）/update（slug 已存在则就地覆盖安装并保留用户设置）。",
+          "description": "multipart/form-data，字段 file 为主题 .zip。",
           "content": {
             "multipart/form-data": {
               "schema": {
@@ -4344,19 +4389,8 @@
                   "file": {
                     "type": "string",
                     "format": "binary"
-                  },
-                  "settingsMode": {
-                    "type": "string",
-                    "enum": ["ignore", "preserve", "restore"],
-                    "default": "preserve"
-                  },
-                  "mode": {
-                    "type": "string",
-                    "enum": ["install", "update"],
-                    "default": "install"
                   }
-                },
-                "required": ["file"]
+                }
               }
             }
           }
@@ -4760,10 +4794,10 @@
         "tags": [
           "公开访问"
         ],
-        "summary": "健康检查",
+        "summary": "健康检查（status 为 ok 或 migration-failed；pendingTasks 为待运行的升级任务数）",
         "responses": {
           "200": {
-            "description": "存活状态。",
+            "description": "存活状态；迁移失败时返回 503。",
             "content": {
               "application/json": {
                 "schema": {
@@ -4771,11 +4805,20 @@
                   "properties": {
                     "status": {
                       "type": "string"
+                    },
+                    "version": {
+                      "type": "string"
+                    },
+                    "pendingTasks": {
+                      "type": "integer"
                     }
                   }
                 }
               }
             }
+          },
+          "503": {
+            "description": "数据库迁移失败，应用处于维护模式。"
           }
         }
       }
@@ -4873,6 +4916,637 @@
               "type": "string"
             },
             "allowEmptyValue": true
+          }
+        ]
+      }
+    },
+    "/api/admin/tasks": {
+      "get": {
+        "tags": [
+          "后台任务"
+        ],
+        "summary": "任务列表（含最近一次运行结果与是否需在升级后运行）",
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tasks": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    },
+                    "tags": {
+                      "type": "array",
+                      "items": {
+                        "type": "string"
+                      }
+                    },
+                    "total": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        }
+      }
+    },
+    "/api/admin/tasks/{key}/run": {
+      "post": {
+        "tags": [
+          "后台任务"
+        ],
+        "summary": "启动任务（后台执行，返回运行记录 id）",
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功。"
+          },
+          "202": {
+            "description": "已启动。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "runId": {
+                      "type": "string"
+                    },
+                    "status": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/admin/tasks/runs": {
+      "get": {
+        "tags": [
+          "后台任务"
+        ],
+        "summary": "任务运行历史（分页，可按任务 / 状态筛选）",
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/TaskRun"
+                      }
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/PageMeta"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/Page"
+          },
+          {
+            "$ref": "#/components/parameters/PageSize"
+          },
+          {
+            "name": "taskKey",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "running",
+                "success",
+                "failed",
+                "interrupted"
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "/api/admin/tasks/runs/{id}": {
+      "get": {
+        "tags": [
+          "后台任务"
+        ],
+        "summary": "单次运行详情（含逐条日志）",
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "run": {
+                      "type": "object",
+                      "additionalProperties": true
+                    },
+                    "logs": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": true
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/admin/version": {
+      "get": {
+        "tags": [
+          "后台版本与更新"
+        ],
+        "summary": "检查框架新版本（服务端缓存 10 分钟；失败返回 502）",
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "current": {
+                      "type": "string"
+                    },
+                    "latest": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "hasUpdate": {
+                      "type": "boolean"
+                    },
+                    "checkedAt": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "releaseNotes": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "releaseNotesHtml": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "releaseUrl": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "publishedAt": {
+                      "type": "string",
+                      "nullable": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "502": {
+            "description": "GitHub 不可达或触发速率限制。"
+          }
+        }
+      }
+    },
+    "/api/admin/update/start": {
+      "post": {
+        "tags": [
+          "后台版本与更新"
+        ],
+        "summary": "启动框架更新 / 回退（由 updater 服务执行 install.sh，记录到任务历史）",
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功。"
+          },
+          "202": {
+            "description": "已启动。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "runId": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          },
+          "503": {
+            "description": "更新服务不可用。"
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "description": "请求体。",
+          "content": {
+            "application/json": {
+              "schema": {
+                "mode": {
+                  "type": "string",
+                  "enum": [
+                    "upgrade",
+                    "rollback"
+                  ],
+                  "default": "upgrade"
+                },
+                "targetTag": {
+                  "type": "string",
+                  "nullable": true
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/admin/update/status": {
+      "get": {
+        "tags": [
+          "后台版本与更新"
+        ],
+        "summary": "更新任务的增量原始输出（弹窗轮询）",
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "status": {
+                      "type": "string"
+                    },
+                    "finishedAt": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "exitSummary": {
+                      "type": "string",
+                      "nullable": true
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "nextOffset": {
+                      "type": "integer"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "runId",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "offset",
+            "in": "query",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/api/admin/themes/{name}/update-check": {
+      "get": {
+        "tags": [
+          "后台主题管理"
+        ],
+        "summary": "检查主题新版本（按 theme.yaml 的 updateUrl，服务端缓存 10 分钟）",
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "check": {
+                      "type": "object",
+                      "nullable": true,
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/api/admin/themes/{name}/update": {
+      "post": {
+        "tags": [
+          "后台主题管理"
+        ],
+        "summary": "在线更新主题（下载新版主题包、校验 sha256 与 slug 后安装）",
+        "security": [
+          {
+            "adminSession": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "操作成功。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "theme": {
+                      "type": "object",
+                      "additionalProperties": true
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/ValidationError"
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthorized"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "409": {
+            "$ref": "#/components/responses/Conflict"
+          },
+          "500": {
+            "$ref": "#/components/responses/InternalServerError"
+          }
+        },
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ]
+      }
+    },
+    "/indexnow/{key}": {
+      "get": {
+        "tags": [
+          "后台版本与更新"
+        ],
+        "summary": "IndexNow key 文件（key 与站点设置一致时返回 key 本身）",
+        "responses": {
+          "200": {
+            "description": "text/plain，内容为 key。",
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          }
+        },
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
           }
         ]
       }

@@ -18,6 +18,8 @@ const TAGS = [
   { name: '后台操作日志', description: '需要管理员会话的操作日志查询与 CSV 导出接口。' },
   { name: '后台分析导出', description: '需要管理员会话的访客/访问记录 CSV 导出接口。' },
   { name: '后台工具', description: '需要管理员会话的辅助校验接口（主题 CSS 校验）。' },
+  { name: '后台任务', description: '需要管理员会话的维护任务列表、启动运行、运行历史与详情接口。' },
+  { name: '后台版本与更新', description: '需要管理员会话的框架版本检查、一键更新 / 回退接口，以及公开的 IndexNow key 文件。' },
 ]
 
 const adminSec = [{ adminSession: [] }]
@@ -36,6 +38,9 @@ const p = (name, ref = `#/components/parameters/${name}`) => ({ $ref: ref })
 
 function jsonBody(schemaRef, description = '请求体。') {
   return { required: true, description, content: { 'application/json': { schema: { $ref: schemaRef } } } }
+}
+function jsonBodyInline(schema, description = '请求体。') {
+  return { required: true, description, content: { 'application/json': { schema } } }
 }
 function jsonOk(ref, description = '操作成功。') {
   return { description, content: { 'application/json': { schema: { $ref: ref } } } }
@@ -365,8 +370,8 @@ set('/api/comments', 'post', {
   }),
 })
 set('/api/health', 'get', {
-  ...publicOp(T_PUB, '健康检查', {
-    responses: { 200: jsonOkInline({ status: { type: 'string' } }, '存活状态。') },
+  ...publicOp(T_PUB, '健康检查（status 为 ok 或 migration-failed；pendingTasks 为待运行的升级任务数）', {
+    responses: { 200: jsonOkInline({ status: { type: 'string' }, version: { type: 'string' }, pendingTasks: { type: 'integer' } }, '存活状态；迁移失败时返回 503。'), 503: { description: '数据库迁移失败，应用处于维护模式。' } },
   }),
 })
 set('/api/search', 'get', {
@@ -379,6 +384,63 @@ set('/api/themes/{name}/asset', 'get', {
   ...publicOp(T_PUB, '主题资源（CSS / JS / 图片），带版本指纹', {
     parameters: [{ name: 'name', in: 'path', required: true, schema: { type: 'string' } }, { name: 'path', in: 'query', required: true, schema: { type: 'string' } }, { name: 'v', in: 'query', schema: { type: 'string' }, allowEmptyValue: true }],
     responses: { 200: { description: '主题资源文件。', content: { '*/*': { schema: { type: 'string', format: 'binary' } } } }, 404: std404 },
+  }),
+})
+
+// ============ 后台任务 ============
+const T_TASK = '后台任务'
+const runSummary = jsonOkInline({ id: { type: 'string' }, taskKey: { type: 'string' }, taskName: { type: 'string' }, status: { type: 'string' }, startedAt: { type: 'string', format: 'date-time' }, finishedAt: { type: 'string', format: 'date-time', nullable: true }, durationMs: { type: 'integer', nullable: true }, summary: { type: 'string', nullable: true }, error: { type: 'string', nullable: true }, stats: { type: 'object', nullable: true, additionalProperties: true }, logCount: { type: 'integer' } }, '任务运行记录（不含日志正文）。')
+set('/api/admin/tasks', 'get', { ...op(T_TASK, '任务列表（含最近一次运行结果与是否需在升级后运行）', { responses: { 200: jsonOkInline({ tasks: { type: 'array', items: { type: 'object', additionalProperties: true } }, tags: { type: 'array', items: { type: 'string' } }, total: { type: 'integer' } }) } }) })
+set('/api/admin/tasks/{key}/run', 'post', {
+  ...op(T_TASK, '启动任务（后台执行，返回运行记录 id）', {
+    parameters: [{ name: 'key', in: 'path', required: true, schema: { type: 'string' } }],
+    responses: { 202: jsonOkInline({ runId: { type: 'string' }, status: { type: 'string' } }, '已启动。'), 409: std409 },
+  }),
+})
+set('/api/admin/tasks/runs', 'get', {
+  ...op(T_TASK, '任务运行历史（分页，可按任务 / 状态筛选）', {
+    parameters: [p('Page'), p('PageSize'), { name: 'taskKey', in: 'query', schema: { type: 'string' } }, { name: 'status', in: 'query', schema: { type: 'string', enum: ['running', 'success', 'failed', 'interrupted'] } }],
+    responses: { 200: jsonOkInline({ items: { type: 'array', items: { $ref: '#/components/schemas/TaskRun' } }, meta: { $ref: '#/components/schemas/PageMeta' } }) },
+  }),
+})
+set('/api/admin/tasks/runs/{id}', 'get', {
+  ...op(T_TASK, '单次运行详情（含逐条日志）', {
+    parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],
+    responses: { 200: jsonOkInline({ run: { type: 'object', additionalProperties: true }, logs: { type: 'array', items: { type: 'object', additionalProperties: true } } }) },
+  }),
+})
+
+// ============ 后台版本与更新 ============
+const T_UPD = '后台版本与更新'
+set('/api/admin/version', 'get', { ...op(T_UPD, '检查框架新版本（服务端缓存 10 分钟；失败返回 502）', { responses: { 200: jsonOkInline({ current: { type: 'string' }, latest: { type: 'string', nullable: true }, hasUpdate: { type: 'boolean' }, checkedAt: { type: 'string', format: 'date-time' }, releaseNotes: { type: 'string', nullable: true }, releaseNotesHtml: { type: 'string', nullable: true }, releaseUrl: { type: 'string', nullable: true }, publishedAt: { type: 'string', nullable: true } }), 502: { description: 'GitHub 不可达或触发速率限制。' } } }) })
+set('/api/admin/update/start', 'post', {
+  ...op(T_UPD, '启动框架更新 / 回退（由 updater 服务执行 install.sh，记录到任务历史）', {
+    requestBody: jsonBodyInline({ mode: { type: 'string', enum: ['upgrade', 'rollback'], default: 'upgrade' }, targetTag: { type: 'string', nullable: true } }),
+    responses: { 202: jsonOkInline({ runId: { type: 'string' } }, '已启动。'), 503: { description: '更新服务不可用。' } },
+  }),
+})
+set('/api/admin/update/status', 'get', {
+  ...op(T_UPD, '更新任务的增量原始输出（弹窗轮询）', {
+    parameters: [{ name: 'runId', in: 'query', required: true, schema: { type: 'string' } }, { name: 'offset', in: 'query', schema: { type: 'integer' } }],
+    responses: { 200: jsonOkInline({ status: { type: 'string' }, finishedAt: { type: 'string', nullable: true }, exitSummary: { type: 'string', nullable: true }, text: { type: 'string' }, nextOffset: { type: 'integer' } }) },
+  }),
+})
+set('/api/admin/themes/{name}/update-check', 'get', {
+  ...op(T_THM, '检查主题新版本（按 theme.yaml 的 updateUrl，服务端缓存 10 分钟）', {
+    parameters: [{ name: 'name', in: 'path', required: true, schema: { type: 'string' } }],
+    responses: { 200: jsonOkInline({ check: { type: 'object', nullable: true, additionalProperties: true } }) },
+  }),
+})
+set('/api/admin/themes/{name}/update', 'post', {
+  ...op(T_THM, '在线更新主题（下载新版主题包、校验 sha256 与 slug 后安装）', {
+    parameters: [{ name: 'name', in: 'path', required: true, schema: { type: 'string' } }],
+    responses: { 200: jsonOkInline({ theme: { type: 'object', additionalProperties: true } }), 400: std400 },
+  }),
+})
+set('/indexnow/{key}', 'get', {
+  ...publicOp(T_UPD, 'IndexNow key 文件（key 与站点设置一致时返回 key 本身）', {
+    parameters: [{ name: 'key', in: 'path', required: true, schema: { type: 'string' } }],
+    responses: { 200: { description: 'text/plain，内容为 key。', content: { 'text/plain': { schema: { type: 'string' } } } }, 404: std404 },
   }),
 })
 
@@ -405,12 +467,29 @@ const spec = {
   openapi: '3.1.0',
   info: {
     title: 'SeanBlog Frame 后端 API',
-    version: '0.1.0',
+    version: JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8')).version,
     description: 'SeanBlog Frame 后端 API 的 OpenAPI 规范。项目采用单管理员模式：公开接口无需认证，/api/admin/* 接口需要有效的 Auth.js 会话 Cookie。文章 Markdown 保存在 content/articles/{articleId}/index.md；PostgreSQL 保存文章元数据与相对内容路径。前台公开页面由 (public) 路由组通过 Handlebars 主题模板渲染为 HTML，不在本规范内。',
   },
   servers: prev.servers,
   tags: TAGS,
-  components: prev.components,
+  components: {
+    ...prev.components,
+    schemas: {
+      ...prev.components.schemas,
+      TaskRun: {
+        type: 'object',
+        description: '维护任务的一次运行记录（不含日志正文，日志见 /api/admin/tasks/runs/{id}）',
+        properties: {
+          id: { type: 'string' }, taskKey: { type: 'string' }, taskName: { type: 'string' }, trigger: { type: 'string' },
+          status: { type: 'string', enum: ['running', 'success', 'failed', 'interrupted'] },
+          appVersion: { type: 'string' }, actorId: { type: 'string', nullable: true }, actorName: { type: 'string', nullable: true },
+          startedAt: { type: 'string', format: 'date-time' }, finishedAt: { type: 'string', format: 'date-time', nullable: true },
+          durationMs: { type: 'integer', nullable: true }, summary: { type: 'string', nullable: true }, error: { type: 'string', nullable: true },
+          stats: { type: 'object', nullable: true, additionalProperties: true }, logCount: { type: 'integer' },
+        },
+      },
+    },
+  },
   paths,
 }
 

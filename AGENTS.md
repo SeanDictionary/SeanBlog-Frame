@@ -38,9 +38,11 @@
   - Frame 改动 → 根 `CHANGELOG.md` 的 `## [Unreleased]` 段（按 Keep a Changelog 的 Added/Changed/Fixed/Removed 分类）。
   - 主题改动 → `SeanBlog-Themes/<theme>/CHANGELOG.md` 的 `## [Unreleased]`（发版时再移至 `## [版本号]`）。
 - **其他文档随变更同步**：`README.md`、`docs/` 下架构文档（`theme-framework.md`、`theme-development.md`、`data-model.md` 等）、`theme.yaml` 的 `settingsSchema` 说明、`settingsVersion` 等。新增/重命名字段必须同步文档。
+- **接口变更**：新增或修改 `/api/**` 路由后，运行 `node scripts/build-openapi.mjs` 重新生成 `docs/openapi.json`（新接口需在脚本中登记），与代码同一次提交。
+- **代码检查**：提交前 `npm run typecheck` 与 `npm run lint` 均应通过（`react-hooks/set-state-in-effect` 等少量规则目前为警告）。
 - **版本迭代**：
   - 主题发版（仅 Themes 仓库）：bump `theme.yaml` 的 `version`（语义化版本）→ 把 `## [Unreleased]` 移至新的 `## [版本号]` 段 → 提交 → push 触发 CI。**Themes 仓库不打任何 tag**（仓库托管多个主题，仓库级 tag 会歧义）；常规主题改动仅本地提交，不到正式发版不 push。
-  - Frame 发版：把 `## [Unreleased]` 移至新的 `## [版本号]` 段 → bump `package.json` 的 `version` → 打 `v*.*.*` tag → push 触发 CI（CI 从 CHANGELOG 提取对应版本段作 GitHub Release 正文）。常规 Frame 改动保持原子化提交 + 同步 CHANGELOG，默认本地，不到发版不 push。
+  - Frame 发版：`npm run typecheck && npm run lint` → `node scripts/build-openapi.mjs`（接口有变更时）→ 把 `## [Unreleased]` 移至新的 `## [版本号]` 段 → bump `package.json` 的 `version` → 打 `v*.*.*` tag → push 触发 CI（CI 从 CHANGELOG 提取对应版本段作 GitHub Release 正文）。常规 Frame 改动保持原子化提交 + 同步 CHANGELOG，默认本地，不到发版不 push。
 - 不要把 CHANGELOG 当事后补丁：提交信息与 CHANGELOG 条目应在同一次提交中一起出现。
 
 ## 验证要求
