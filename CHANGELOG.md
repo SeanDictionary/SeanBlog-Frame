@@ -6,6 +6,14 @@
 发布流程：发版时把 `## [Unreleased]` 移至新的 `## [版本号]` 段 → 更新 `package.json` 的 `version` → 打 `v*.*.*` 标签 → push 触发 CI，CI 从本文件提取对应版本段落作为 GitHub Release 正文。
 新增变更时先写在 `## [Unreleased]` 下。
 
+### Changed
+
+- 数据模型：`MaintenanceTaskRun.trigger / status`、`OperationLog.actorType`（新增 `visitor`）改为 Prisma 枚举，迁移用 `USING` 转换存量数据；新增 `MaintenanceTaskLock` 表作为任务运行锁（`taskKey` 主键，启动时插入、结束删除），多实例部署下同一任务也不会重复运行。
+- `Article` / `ArticleRevision` 的 `legacyContentMarkdown` / `legacyContentHtml` 字段改名为 `contentMarkdown` / `contentHtml`，`searchText` 列名改为驼峰；三条迁移仅重命名 / 转换列，不改数据。
+- 主题模板 ctx 类型化：新增 `src/lib/theme/theme-context-types.ts`（`BaseCtx` 与各页面 ctx），`src` 下 `as any` 清零。
+- 引入 ESLint（`eslint-config-next` + `no-explicit-any` / `consistent-type-imports` / `no-unused-vars`），`npm run lint`；清理多处死代码，`react-hooks/set-state-in-effect` 暂为警告。
+- `docs/openapi.json` 重新生成，补齐任务、版本检查、一键更新、主题在线更新、IndexNow key 文件接口，版本号随 `package.json`。
+
 > 主题仓库（SeanBlog-Themes）的发版约定不同：不打 tag，常规改动仅本地提交，仅正式发版时 bump `theme.yaml` version + CHANGELOG 版本段后 push。详见 `AGENTS.md`。
 
 ## [Unreleased]

@@ -112,9 +112,9 @@ model Article {
   excerpt               String?
   excerptAuto           Boolean             @default(false) // true：由正文自动生成，正文变化时重算；false：手动撰写，保留
   contentPath           String?       // content/articles/{articleId}/index.md
-  contentMarkdown String?       @map("contentMarkdown") // 迁移期回退来源
+  contentMarkdown String?                            // 正文 Markdown 源文件的内容快照（导入 / 编辑时写入）
   contentHtml     String?       @map("contentHtml")     // 预渲染 HTML 缓存（新建/编辑/导入时生成；NULL 时文章页回退实时 Shiki 渲染）
-  searchText            String?       @map("searchText")    // 搜索索引（标题+摘要+正文纯文本；新建/编辑/导入时生成；搜索路径懒回填 NULL 行）
+  searchText            String?                            // 搜索索引（标题+摘要+正文纯文本；新建/编辑/导入时生成；搜索路径懒回填 NULL 行）
   coverImage            String?
   status                ArticleStatus       @default(DRAFT)
   commentsMode          ArticleCommentsMode @default(ENABLED)
@@ -147,8 +147,8 @@ model Article {
 
 - Markdown 正文以 `content/articles/{articleId}/index.md` 文件为唯一权威源；`contentPath` 保存该相对路径，因此 slug 改动不会重命名正文文件
 - 文章详情/后台编辑按需读取 Markdown 文件；`contentHtml`（`@map("contentHtml")`）为预渲染 HTML 缓存，在新建 / 编辑 / ZIP 导入时由 `markdownToHtml` 生成并持久化，NULL 时文章页回退实时 Shiki 渲染（~800ms，ISR 5 分钟兜底）。维护性回填与搜索路径的懒回填均用 raw SQL 只写该列、不触发 `@updatedAt`，不改动文章更新时间
-- `searchText`（`@map("searchText")`）为搜索索引，由 `buildSearchText`（纯 regex 去 Markdown 符号，无 Shiki）在新建 / 编辑 / 导入时生成。搜索在它上做 `ILIKE` 模糊匹配；`searchArticles` 搜索前检测 NULL 行会现算并用 raw SQL 补齐（懒回填），故搜索结果不依赖索引是否预热
-- `contentMarkdown` 映射旧数据库列，仅用于迁移期回退与导出；所有存量文件迁移完成、验证备份后可用后续迁移删除
+- `searchText`为搜索索引，由 `buildSearchText`（纯 regex 去 Markdown 符号，无 Shiki）在新建 / 编辑 / 导入时生成。搜索在它上做 `ILIKE` 模糊匹配；`searchArticles` 搜索前检测 NULL 行会现算并用 raw SQL 补齐（懒回填），故搜索结果不依赖索引是否预热
+- `contentMarkdown` / `contentHtml` 分别为正文 Markdown 快照与预渲染 HTML；前台读取 `contentHtml`，为空时实时渲染。
 - 修订正文同样保存在 `content/articles/{articleId}/revisions/{revisionId}.md`，数据库仅保留修订元数据和相对路径；后台编辑器可读取历史版本并恢复到当前编辑区，保存后才覆盖正文
 - SEO 字段 (`metaTitle` / `metaDescription` / `metaKeywords`) 为可选，fallback 到文章标题和摘要
 - `viewCount` 使用数据库字段，后续可改用 Redis HLL 异步更新
@@ -238,7 +238,7 @@ model ArticleRevision {
   article               Article  @relation(fields: [articleId], references: [id], onDelete: Cascade)
   title                 String
   contentPath           String?  // content/articles/{articleId}/revisions/{revisionId}.md
-  contentMarkdown String?  @map("contentMarkdown") // 迁移期回退来源
+  contentMarkdown String?                            // 正文 Markdown 源文件的内容快照（导入 / 编辑时写入）
   contentHtml     String?  @map("contentHtml")     // 迁移期回退来源
   version               Int
   changeNote            String?
@@ -374,7 +374,7 @@ model AnalyticsEvent {
 - 默认统计范围为 180 天（硬编码常量 `DEFAULT_ANALYTICS_RANGE_DAYS`），事件明细永久保存，不做保留清理
 
 ### 4.5b Visitor（访客注册表）访客注册表，每个唯一 visitorId 一行，用于快速计数访客数和判断新老访客。```model Visitor {  visitorId       String   @id  firstSeenAt     DateTime @default(now())  lastSeenAt      DateTime @default(now())  visitCount      Int      @default(1)  analyticsEvents AnalyticsEvent[]  comments        Comment[]  @@index([lastSeenAt])  @@index([firstSeenAt])}```- `visitorId` 是客户端 localStorage 生成的随机 UUID，直接做主键- `firstSeenAt` / `lastSeenAt` 用于判定区间内是否有该访客（lastSeenAt ≥ T ⟺ 在 [T,now] 有访问）### 4.5c AnalyticsDailyStat（每日访问量物化）每日按维度的访问量聚合表，用于快速计算区间访问量、趋势和 Top 内容，避免全量扫描事件表。```enum AnalyticsDimension { all article category tag }model AnalyticsDailyStat {  date       DateTime  dimension  AnalyticsDimension  contentId  String  views      Int      @default(0)  @@id([date, dimension, contentId])  @@index([dimension, date])  @@index([contentId, date])}```- `contentId` 为 article/category/tag 的 id，`dimension=all` 时为空串- 复合主键确保每天每维度每内容一行
-### 4.5d MaintenanceTaskRun（任务运行记录）
+### 4.5d MaintenanceTaskRun（任务运行记录）与 MaintenanceTaskLock（运行锁）
 
 维护任务（随版本发布的内容迁移 / 维护脚本）的每次运行一行。`logs` 为逐条日志数组（`{t, level, m, d?}`），`stats` 为任务统计，`status` 为 running / success / failed / interrupted（进程重启导致未结束）。操作日志只记启动与结果并通过 `metadata.runId` 关联到这里。
 
@@ -385,7 +385,7 @@ model OperationLog {
   id           String             @id @default(cuid())
   actorId      String?
   actorName    String?
-  actorType    String
+  actorType    OperationActorType // admin / system / guest / visitor
   module       String
   action       String
   targetType   String?
