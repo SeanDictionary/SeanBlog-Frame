@@ -8,6 +8,9 @@ import type { Route } from 'next'
 import { unstable_cache, revalidateTag } from 'next/cache'
 
 import { COMMENT_FORM_SETTINGS_KEY, fromPrismaArticleCommentsMode, normalizeCommentFormSettings } from '@/lib/comment-settings'
+import type { BaseCtx, HomeCtx, NotFoundCtx, PaginationCtx, PostCardCtx, PostCtx, SearchCtx, SeoCtx, SidebarData, SiteCtx, TaxonomyCtx, TaxonomyIndexCtx } from '@/lib/theme/theme-context-types'
+import type { PublicArticleListItem } from '@/lib/services/article-service'
+import type { PublicArticleSort } from '@/lib/validations/cms'
 import { countContentWordsFromHtml, estimateReadingMinutesFromHtml } from '@/lib/content/reading-time'
 import { getPublicArticleBySlug, getPublicArticleNavigation, listPublicArticles, searchArticles } from '@/lib/services/article-service'
 import { getPublicCategoryBySlug, listPublicCategories } from '@/lib/services/category-service'
@@ -20,59 +23,6 @@ import { TITLE_TEMPLATE_SETTING_KEY, renderPageTitle, withPageNumber, type Title
 export /** 把站内相对地址（/uploads/…）补成绝对地址，供 og:image / JSON-LD 使用。 */
 function absoluteUrl(value: string, siteUrl: string) {
   return /^https?:\/\//i.test(value) ? value : `${siteUrl}${value.startsWith('/') ? '' : '/'}${value}`
-}
-
-type SiteCtx = {
-  title: string
-  description: string
-  url: string
-  locale: string
-  logo?: string | null
-  icon?: string | null
-}
-
-export type SeoCtx = {
-  title: string
-  description?: string
-  canonical?: string
-  robots?: string
-  og?: Record<string, string>
-  jsonld?: unknown
-}
-
-export type PaginationCtx = {
-  page: number
-  pageCount: number
-  total: number
-  prevUrl?: string
-  nextUrl?: string
-  pages: Array<{ page: number; url: string; active: boolean }>
-}
-
-export type SidebarArticle = {
-  id: string
-  title: string
-  slug: string
-  publishedAt: Date | null
-}
-
-export type SidebarTag = {
-  id: string
-  name: string
-  slug: string
-}
-
-export type SidebarCategory = {
-  id: string
-  name: string
-  slug: string
-  count: number
-}
-
-export type SidebarData = {
-  recentArticles: SidebarArticle[]
-  tags: SidebarTag[]
-  categories: SidebarCategory[]
 }
 
 const EMPTY_SIDEBAR: SidebarData = { recentArticles: [], tags: [], categories: [] }
@@ -181,12 +131,12 @@ function buildPagination(basePath: string, page: number, pageCount: number, tota
   }
 }
 
-async function baseCtx(): Promise<{ settings: Record<string, unknown>; site: SiteCtx; theme: { slug: string; config: Record<string, unknown> }; sidebarData: SidebarData }> {
+async function baseCtx(): Promise<BaseCtx> {
   const [settings, sidebarData] = await Promise.all([
     getMergedSettings(),
     loadSidebarData(),
   ])
-  const site: SiteCtx = {
+  const site = {
     title: typeof settings.siteName === 'string' && settings.siteName.trim() ? settings.siteName : 'SeanBlog',
     description: typeof settings.siteDescription === 'string' ? settings.siteDescription : '',
     url: typeof settings.siteUrl === 'string' && settings.siteUrl.trim() ? settings.siteUrl.replace(/\/$/, '') : 'http://localhost:3000',
@@ -200,12 +150,12 @@ async function baseCtx(): Promise<{ settings: Record<string, unknown>; site: Sit
 
 // --- 各页面 ctx 构建 ---
 
-export async function buildHomeCtx(searchParams: { page?: string; sort?: string }) {
+export async function buildHomeCtx(searchParams: { page?: string; sort?: string }): Promise<HomeCtx> {
   const base = await baseCtx()
   const page = parsePage(searchParams.page)
-  const sort = (searchParams.sort ?? 'publishedAt') as any
+  const sort: PublicArticleSort = isSort(searchParams.sort) ? searchParams.sort : 'publishedAt'
   const result = await listPublicArticles({ page, pageSize: 12, sort, hidePages: true })
-  const pinned = page === 1 && sort === 'publishedAt' ? result.items.filter((a: any) => a.isPinned) : []
+  const pinned = page === 1 && sort === 'publishedAt' ? result.items.filter((a) => a.isPinned) : []
   // posts 始终含全部文章（含置顶），由主题决定是否单独展示置顶区；
   // 关闭置顶区时置顶文章按顺序混入列表。
   const posts = result.items.map(normalizePost)
@@ -240,10 +190,9 @@ export async function buildHomeCtx(searchParams: { page?: string; sort?: string 
   }
 }
 
-export async function buildPostCtx(slug: string) {
+export async function buildPostCtx(slug: string): Promise<PostCtx> {
   const base = await baseCtx()
-  const article = await getPublicArticleBySlug(slug)
-  const a = article as any
+  const a = await getPublicArticleBySlug(slug)
   const [navigation, comments, siteSettings] = await Promise.all([
     getPublicArticleNavigation(slug, base.theme.config.articleNavOrder === 'updatedAt' ? 'updatedAt' : 'publishedAt'),
     listArticleCommentThread(a.id).catch(() => []),
@@ -268,7 +217,7 @@ export async function buildPostCtx(slug: string) {
       updatedAt: a.updatedAt,
       viewCount: a.viewCount,
       category: a.category,
-      tags: (a.tags ?? []).map((t: any) => ({ id: t.id ?? t.tag?.id, name: t.name ?? t.tag?.name, slug: t.slug ?? t.tag?.slug, description: t.description ?? t.tag?.description })),
+      tags: (a.tags ?? []).map((t) => ({ id: t.id, name: t.name, slug: t.slug, description: t.description })),
       readingMinutes,
       wordCount,
     },
@@ -293,7 +242,7 @@ export async function buildPostCtx(slug: string) {
         'article:published_time': a.publishedAt?.toISOString() ?? '',
         'article:modified_time': a.updatedAt?.toISOString() ?? '',
         ...(a.category ? { 'article:section': a.category.name } : {}),
-        ...(a.tags?.[0] ? { 'article:tag': a.tags.map((t: any) => t.name).filter(Boolean).join(', ') } : {}),
+        ...(a.tags?.[0] ? { 'article:tag': a.tags.map((t) => t.name).filter(Boolean).join(', ') } : {}),
       },
       jsonld: {
         '@context': 'https://schema.org',
@@ -314,11 +263,13 @@ export async function buildPostCtx(slug: string) {
   }
 }
 
-export async function buildTaxonomyCtx(type: 'category' | 'tag', slug: string, searchParams: { page?: string }) {
+export async function buildTaxonomyCtx(type: 'category' | 'tag', slug: string, searchParams: { page?: string }): Promise<TaxonomyCtx> {
   const base = await baseCtx()
   const page = parsePage(searchParams.page)
   const info = type === 'category' ? await getPublicCategoryBySlug(slug) : await getPublicTagBySlug(slug)
-  const result = await listPublicArticles({ page, pageSize: 12, [type]: slug } as any)
+  const result = type === 'category'
+    ? await listPublicArticles({ page, pageSize: 12, category: slug })
+    : await listPublicArticles({ page, pageSize: 12, tag: slug })
   const basePath = type === 'category' ? `/categories/${slug}` : `/tags/${slug}`
   return {
     ...base,
@@ -330,7 +281,7 @@ export async function buildTaxonomyCtx(type: 'category' | 'tag', slug: string, s
   }
 }
 
-export async function buildCategoriesIndexCtx(searchParams: { page?: string }) {
+export async function buildCategoriesIndexCtx(searchParams: { page?: string }): Promise<TaxonomyIndexCtx> {
   const base = await baseCtx()
   const page = parsePage(searchParams.page)
   const result = await listPublicCategories({ page, pageSize: 30 })
@@ -343,7 +294,7 @@ export async function buildCategoriesIndexCtx(searchParams: { page?: string }) {
   }
 }
 
-export async function buildTagsIndexCtx(searchParams: { page?: string }) {
+export async function buildTagsIndexCtx(searchParams: { page?: string }): Promise<TaxonomyIndexCtx> {
   const base = await baseCtx()
   const page = parsePage(searchParams.page)
   const result = await listPublicTags({ page, pageSize: 50 })
@@ -356,7 +307,7 @@ export async function buildTagsIndexCtx(searchParams: { page?: string }) {
   }
 }
 
-export async function buildSearchCtx(query: string, searchParams: { page?: string }) {
+export async function buildSearchCtx(query: string, searchParams: { page?: string }): Promise<SearchCtx> {
   const base = await baseCtx()
   const page = parsePage(searchParams.page)
   const result = await searchArticles({ q: query, page, pageSize: 12 })
@@ -374,7 +325,7 @@ export async function buildSearchCtx(query: string, searchParams: { page?: strin
  * 404 页 ctx：仅含站点/主题/侧边栏基础数据 + noindex seo，供主题 404.hbs 使用。
  * 主题未提供 404.hbs 时，平台不调用本函数（回退到内置 404 静态页）。
  */
-export async function buildNotFoundCtx() {
+export async function buildNotFoundCtx(): Promise<NotFoundCtx> {
   const base = await baseCtx()
   return {
     ...base,
@@ -389,7 +340,11 @@ export async function buildNotFoundCtx() {
 
 // --- 归一化 ---
 
-function normalizePost(a: any) {
+function isSort(value: string | undefined): value is PublicArticleSort {
+  return value === 'publishedAt' || value === 'updatedAt' || value === 'viewCount' || value === 'commentCount'
+}
+
+function normalizePost(a: PublicArticleListItem): PostCardCtx {
   return {
     id: a.id,
     title: a.title,

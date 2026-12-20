@@ -6,6 +6,7 @@
  */
 
 import { unstable_cache, revalidateTag, revalidatePath } from 'next/cache'
+import type { Prisma } from '@prisma/client'
 
 import { getPrisma } from '@/lib/prisma'
 import { flattenSchemaItems, readThemeManifest, type SettingsSchema } from '@/lib/theme'
@@ -74,7 +75,7 @@ export const getThemeSettings = unstable_cache(
     if (row && manifest && migrated.version !== fromVersion) {
       await getPrisma().themeCustomization.update({
         where: { themeSlug },
-        data: { settings: migrated.settings as any, settingsVersion: migrated.version },
+        data: { settings: toJsonInput(migrated.settings), settingsVersion: migrated.version },
       })
     }
     return effective
@@ -112,7 +113,7 @@ export async function getEffectiveThemeSettings(themeSlug: string): Promise<Reco
   if (row && migrated.version !== fromVersion) {
     await getPrisma().themeCustomization.update({
       where: { themeSlug },
-      data: { settings: migrated.settings as any, settingsVersion: migrated.version },
+      data: { settings: toJsonInput(migrated.settings), settingsVersion: migrated.version },
     })
     revalidateTag('theme-settings', 'default')
   }
@@ -167,8 +168,8 @@ export async function applyThemeSettingsSnapshot(
   const settingsVersion = getThemeSettingsVersion(manifest)
   await getPrisma().themeCustomization.upsert({
     where: { themeSlug },
-    update: { settings: settings as any, settingsVersion },
-    create: { themeSlug, settings: settings as any, settingsVersion },
+    update: { settings: toJsonInput(settings), settingsVersion },
+    create: { themeSlug, settings: toJsonInput(settings), settingsVersion },
   })
   revalidateTag('theme-settings', 'default')
   revalidatePath('/', 'layout')
@@ -187,8 +188,8 @@ export async function saveThemeSettings(themeSlug: string, settings: Record<stri
 
   await getPrisma().themeCustomization.upsert({
     where: { themeSlug },
-    update: { settings: merged as any, settingsVersion },
-    create: { themeSlug, settings: merged as any, settingsVersion },
+    update: { settings: toJsonInput(merged), settingsVersion },
+    create: { themeSlug, settings: toJsonInput(merged), settingsVersion },
   })
   revalidateTag('theme-settings', 'default')
   revalidatePath('/', 'layout')
@@ -205,4 +206,9 @@ export async function getMergedSettings(): Promise<Record<string, unknown>> {
     activeTheme: themeSlug,
     ...themeSettings,
   }
+}
+
+/** 设置对象由 zod / 迁移逻辑保证是普通 JSON 对象；此处只做类型收窄 */
+function toJsonInput(value: Record<string, unknown>): Prisma.InputJsonObject {
+  return value as Prisma.InputJsonObject
 }

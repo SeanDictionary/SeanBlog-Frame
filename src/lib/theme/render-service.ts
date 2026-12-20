@@ -11,6 +11,7 @@
 import { ApiError } from '@/lib/api/errors'
 import { FAVICON_VERSION_SETTING_KEY, buildFaviconLinks } from '@/lib/favicon'
 import { buildThemeCssBundle } from '@/lib/theme/css-bundle'
+import type { ThemeCtx } from '@/lib/theme/theme-context-types'
 import { getMergedSettings } from '@/lib/services/theme-settings-service'
 import { normalizeThemeName } from '@/lib/theme'
 import { renderTemplate, templateExists } from '@/lib/theme/handlebars-engine'
@@ -21,7 +22,7 @@ export type PageKey = 'home' | 'post' | 'taxonomy' | 'categories' | 'tags' | 'se
 
 export type RenderInput = {
   pageKey: PageKey
-  ctx: Record<string, unknown>
+  ctx: ThemeCtx
 }
 
 const PAGE_TEMPLATE_MAP: Record<PageKey, string> = {
@@ -78,13 +79,13 @@ function buildSeoHead(seo: SeoCtx | undefined): string {
 
 const FONT_AWESOME = `<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/7.0.0/css/all.min.css" integrity="sha512-DxV+EoADOkOygM4IR9yXP8Sb2qwgidEmeqAEmDKIOfPRQZOWbXCzLC6vjbZyy0vPisbH2SyW27+ddLVCN+OMzQ==" crossorigin="anonymous" referrerPolicy="no-referrer">`
 
-async function enrichCtx(ctx: Record<string, unknown>, slug: string): Promise<Record<string, unknown>> {
+async function enrichCtx(ctx: ThemeCtx, slug: string): Promise<ThemeCtx> {
   const cssBundle = await buildThemeCssBundle()
-  const faviconLinks = buildFaviconLinks((ctx as any).site?.icon, (ctx as any).settings?.[FAVICON_VERSION_SETTING_KEY])
+  const faviconLinks = buildFaviconLinks(ctx.site?.icon, ctx.settings?.[FAVICON_VERSION_SETTING_KEY])
   return {
     ...ctx,
-    theme: { ...(ctx as any).theme, slug },
-    seo_head: buildSeoHead((ctx as any).seo) + (faviconLinks ? `\n${faviconLinks}` : ''),
+    theme: { ...ctx.theme, slug },
+    seo_head: buildSeoHead(ctx.seo) + (faviconLinks ? `\n${faviconLinks}` : ''),
     theme_css: cssBundle?.css ? `<style>${cssBundle.css}</style>` : '',
     callout_css: cssBundle?.calloutCss ? `<style>${cssBundle.calloutCss}</style>` : '',
     katex_css_link: cssBundle?.katexCssLink || '',

@@ -51,10 +51,14 @@ type ArticleWithTags<T> = T & {
 }
 
 type PublicArticleSummaryRecord = Prisma.ArticleGetPayload<{ select: typeof publicArticleSummarySelect }>
-type PublicArticleListItem = Omit<PublicArticleSummaryRecord, keyof ArticleContentSource | 'tags'> & {
+export type PublicArticleListItem = Omit<PublicArticleSummaryRecord, keyof ArticleContentSource | 'tags'> & {
   tags: Array<{ id: string; name: string; slug: string; description: string | null }>
 }
-type PaginatedPublicArticles = {
+/** 文章详情（含正文源与渲染结果）的公开结构，供模板 ctx 类型引用 */
+export type PublicArticleDetail = Awaited<ReturnType<typeof getPublicArticleBySlug>>
+export type PublicArticleNavigation = Awaited<ReturnType<typeof getPublicArticleNavigation>>
+
+export type PaginatedPublicArticles = {
   items: PublicArticleListItem[]
   meta: ReturnType<typeof pageMeta>
 }

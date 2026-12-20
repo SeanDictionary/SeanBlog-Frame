@@ -420,6 +420,10 @@ sidebarData: {
 }
 ```
 
+### ctx 类型定义
+
+各页面 ctx 的完整字段类型定义在 `src/lib/theme/theme-context-types.ts`（`BaseCtx` 为所有页面共有的站点 / 设置 / 主题 / 侧边栏字段，`HomeCtx` / `PostCtx` / `TaxonomyCtx` / `SearchCtx` / `NotFoundCtx` 为页面专属字段）。Handlebars 模板不参与类型检查，编写模板时可对照该文件确认可用字段；下方各节列出的字段与之一致。
+
 > `content` 是受 `rehype-sanitize` 净化的可信 HTML，必须用 `{{{content}}}` 原样输出。评论 `content`/`author`/`link` 是**不可信用户输入**，必须用 `{{content}}` 双花括号转义输出（见 [§14](#14-安全边界)）。
 
 ### 7.4 taxonomy（分类/标签归档 `taxonomy.hbs`）

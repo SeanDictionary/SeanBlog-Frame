@@ -797,7 +797,10 @@ function ListField({ item, value, onChange }: { item: ThemeSettingSchemaItem; va
       ? value.filter((v): v is Record<string, string> => typeof v === 'object' && v !== null)
           .map((v) => {
             const e: Record<string, string> = {}
-            for (const f of fields) e[f.key] = typeof (v as any)[f.key] === 'string' ? (v as any)[f.key] : ''
+            for (const f of fields) {
+              const fieldValue = v[f.key]
+              e[f.key] = typeof fieldValue === 'string' ? fieldValue : ''
+            }
             return e
           })
       : []

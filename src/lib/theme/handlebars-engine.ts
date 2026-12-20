@@ -15,6 +15,7 @@ import { readFile, readdir } from 'node:fs/promises'
 import path from 'node:path'
 
 import Handlebars from 'handlebars'
+import type { ThemeCtx } from '@/lib/theme/theme-context-types'
 
 const themesRoot = path.join(process.cwd(), 'themes')
 
@@ -213,7 +214,7 @@ export type RenderOptions = {
   slug: string
   template: string
   layout?: string
-  data: Record<string, unknown>
+  data: ThemeCtx
 }
 
 export async function renderTemplate(opts: RenderOptions): Promise<string> {
@@ -237,7 +238,7 @@ export async function renderTemplate(opts: RenderOptions): Promise<string> {
 }
 
 function renderBuiltinFallback(opts: RenderOptions): string {
-  const title = String((opts.data as any).site?.title ?? 'SeanBlog')
-  const content = String((opts.data as any).content ?? '')
+  const title = String(opts.data.site?.title ?? 'SeanBlog')
+  const content = String(opts.data.content ?? '')
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${title}</title></head><body><main style="max-width:48rem;margin:2rem auto;font-family:sans-serif">${content}<p style="color:#888">主题模板缺失，使用内置兜底。</p></main></body></html>`
 }
