@@ -4,7 +4,14 @@
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
 发布流程：发版时把 `## [Unreleased]` 移至新的 `## [版本号]` 段 → 更新 `package.json` 的 `version` → 打 `v*.*.*` 标签 → push 触发 CI，CI 从本文件提取对应版本段落作为 GitHub Release 正文。
-新增变更时先写在 `## [Unreleased]` 下。
+新增变更时先写在 `## [Unreleased]` 下（插入时按整行匹配段标题，不要用字符串搜索：本段说明文字里也含有这个标题）。
+
+
+> 主题仓库（SeanBlog-Themes）的发版约定不同：不打 tag，常规改动仅本地提交，仅正式发版时 bump `theme.yaml` version + CHANGELOG 版本段后 push。详见 `AGENTS.md`。
+
+## [Unreleased]
+
+## [0.7.11] - 2026-12-25
 
 ### Changed
 
@@ -13,12 +20,6 @@
 ### Fixed
 
 - 框架更新永远提示「已是最新版本」：版本比较把 `0.7.9` 按 `.` 切分后只取到 `0`，任何版本都被视为相等；`/api/health` 的待执行任务判断与主题更新比较存在同样问题，现统一使用 `src/lib/semver.ts` 的 `compareSemver`。
-
-> 主题仓库（SeanBlog-Themes）的发版约定不同：不打 tag，常规改动仅本地提交，仅正式发版时 bump `theme.yaml` version + CHANGELOG 版本段后 push。详见 `AGENTS.md`。
-
-## [Unreleased]
-
-## [0.7.11] - 2026-12-25
 
 ## [0.7.10] - 2026-12-20
 
