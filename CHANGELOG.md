@@ -6,6 +6,10 @@
 发布流程：发版时把 `## [Unreleased]` 移至新的 `## [版本号]` 段 → 更新 `package.json` 的 `version` → 打 `v*.*.*` 标签 → push 触发 CI，CI 从本文件提取对应版本段落作为 GitHub Release 正文。
 新增变更时先写在 `## [Unreleased]` 下。
 
+### Fixed
+
+- 后台分页组件显示错乱：组件被当作 flex 子项压缩到内容宽度（约 258px），且与外层容器形成双重分隔线。现分页占满一行、单条分隔线，「每页 N 条」作为组件右侧插槽统一放在分页行内；日志页原本手写的「上一页 / 下一页」链接改用同一组件并显示页码。
+
 ### Changed
 
 - 数据模型：`MaintenanceTaskRun.trigger / status`、`OperationLog.actorType`（新增 `visitor`）改为 Prisma 枚举，迁移用 `USING` 转换存量数据；新增 `MaintenanceTaskLock` 表作为任务运行锁（`taskKey` 主键，启动时插入、结束删除），多实例部署下同一任务也不会重复运行。

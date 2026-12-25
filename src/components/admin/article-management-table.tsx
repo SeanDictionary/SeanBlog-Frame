@@ -476,9 +476,13 @@ export function ArticleManagementTable({ articles, total, page, pageSize, pageCo
           <EmptyState>当前搜索条件下没有文章。</EmptyState>
         )}
 
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-neutral-200 px-4 py-4 text-sm dark:border-neutral-800">
-          <Pagination currentPage={page} pageCount={pageCount} hrefForPage={pageHrefFor} />
-          <span className="ml-2 flex items-center gap-1.5">
+        <div className="mt-4 border-t border-neutral-200 px-4 pt-4 text-sm dark:border-neutral-800">
+        <Pagination
+          currentPage={page}
+          pageCount={pageCount}
+          hrefForPage={pageHrefFor}
+          pageSizeControl={(
+          <span className="flex items-center gap-1.5">
             <span className="text-neutral-500">每页</span>
             <select
               value={pageSize}
@@ -496,6 +500,8 @@ export function ArticleManagementTable({ articles, total, page, pageSize, pageCo
               {PAGE_SIZE_OPTIONS.map((size) => <option key={size} value={size}>{size} 条</option>)}
             </select>
           </span>
+          )}
+        />
         </div>
       </Card>
       {confirmDialog}

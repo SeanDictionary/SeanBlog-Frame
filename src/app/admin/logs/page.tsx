@@ -1,9 +1,9 @@
-import type { Metadata } from 'next'
+import type { Metadata, Route } from 'next'
 
 import { AdminPageHeader } from '@/components/ui/page-header'
+import { Pagination } from '@/components/pagination'
 
 import { Button } from '@/components/ui/button'
-import type {  } from '@prisma/client'
 
 
 import { Card, CardHeader } from '@/components/ui/card'
@@ -39,8 +39,6 @@ export default async function AdminLogsPage({ searchParams }: AdminLogsPageProps
   const rawSearchParams = await searchParams
   const query = operationLogQuerySchema.parse(rawSearchParams)
   const result = await listOperationLogs(query)
-  const previousHref = result.meta.page > 1 ? buildHref(rawSearchParams, { page: String(result.meta.page - 1) }) : null
-  const nextHref = result.meta.page < result.meta.pageCount ? buildHref(rawSearchParams, { page: String(result.meta.page + 1) }) : null
 
   return (
     <div className="mx-auto max-w-7xl">
@@ -64,11 +62,11 @@ export default async function AdminLogsPage({ searchParams }: AdminLogsPageProps
         <CardHeader
           title="日志记录"
           description={`共 ${result.meta.total} 条记录，第 ${result.meta.page} / ${Math.max(1, result.meta.pageCount)} 页。`}
-          action={
-            <div className="flex gap-2 text-sm">{previousHref ? <a href={previousHref} className="rounded-md border border-neutral-300 px-3 py-1.5 dark:border-neutral-700">上一页</a> : <span className="rounded-md border border-neutral-200 px-3 py-1.5 text-neutral-400 dark:border-neutral-800">上一页</span>}{nextHref ? <a href={nextHref} className="rounded-md border border-neutral-300 px-3 py-1.5 dark:border-neutral-700">下一页</a> : <span className="rounded-md border border-neutral-200 px-3 py-1.5 text-neutral-400 dark:border-neutral-800">下一页</span>}</div>
-          }
         />
         <LogsTable items={result.items} />
+        <div className="mt-4 border-t border-neutral-200 px-4 pt-4 text-sm dark:border-neutral-800">
+          <Pagination currentPage={result.meta.page} pageCount={result.meta.pageCount} hrefForPage={(p) => buildHref(rawSearchParams, { page: String(p) }) as Route} />
+        </div>
       </Card>
     </div>
   )

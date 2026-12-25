@@ -76,7 +76,9 @@ export default async function AdminTaskRunsPage({ searchParams }: Props) {
           </tbody>
         </Table>
       </TableFrame>
-      <Pagination currentPage={result.meta.page} pageCount={result.meta.pageCount} hrefForPage={(p) => buildHref({ page: String(p) })} />
+      <div className="mt-4 border-t border-neutral-200 px-4 pt-4 text-sm dark:border-neutral-800">
+        <Pagination currentPage={result.meta.page} pageCount={result.meta.pageCount} hrefForPage={(p) => buildHref({ page: String(p) })} />
+      </div>
       <p className="mt-4 text-xs text-neutral-500">共 {result.meta.total} 条记录</p>
     </div>
   )

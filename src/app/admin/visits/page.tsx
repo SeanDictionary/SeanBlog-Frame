@@ -67,9 +67,13 @@ export default async function AdminAnalyticsVisitorsPage({ searchParams }: Admin
 
         <VisitRecordTable visits={result.items} statsScope={{ start: startValue, end: endValue }} />
 
-        <div className="mt-4 flex flex-wrap items-center gap-2 text-sm">
-          <Pagination currentPage={page} pageCount={pageCount} hrefForPage={(p) => buildPageHref(rawSearchParams, p) as Route} />
-          <AutoSubmitForm action="/admin/visits" className="ml-2 flex items-center gap-1.5">
+        <div className="mt-4 border-t border-neutral-200 pt-4 text-sm dark:border-neutral-800">
+        <Pagination
+          currentPage={page}
+          pageCount={pageCount}
+          hrefForPage={(p) => buildPageHref(rawSearchParams, p) as Route}
+          pageSizeControl={(
+          <AutoSubmitForm action="/admin/visits" className="flex items-center gap-1.5">
             <input type="hidden" name="start" value={startValue} />
             <input type="hidden" name="end" value={endValue} />
             <span className="text-neutral-500">每页</span>
@@ -77,6 +81,8 @@ export default async function AdminAnalyticsVisitorsPage({ searchParams }: Admin
               {PAGE_SIZE_OPTIONS.map((size) => <option key={size} value={size}>{size} 条</option>)}
             </select>
           </AutoSubmitForm>
+          )}
+        />
         </div>
       </Card>
     </div>
