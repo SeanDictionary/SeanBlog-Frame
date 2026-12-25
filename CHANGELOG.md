@@ -6,6 +6,10 @@
 发布流程：发版时把 `## [Unreleased]` 移至新的 `## [版本号]` 段 → 更新 `package.json` 的 `version` → 打 `v*.*.*` 标签 → push 触发 CI，CI 从本文件提取对应版本段落作为 GitHub Release 正文。
 新增变更时先写在 `## [Unreleased]` 下。
 
+### Changed
+
+- 框架更新弹窗排版：状态提示（新版本 / 已是最新 / 检查失败 / 更新服务不可用）改为标题右侧胶囊，文案精简；更新说明去掉容器占满正文；「在 GitHub 查看」移到底部按钮左侧；弹窗每次打开都重新检查新版本，不再显示页面加载时的旧结果。
+
 > 主题仓库（SeanBlog-Themes）的发版约定不同：不打 tag，常规改动仅本地提交，仅正式发版时 bump `theme.yaml` version + CHANGELOG 版本段后 push。详见 `AGENTS.md`。
 
 ## [Unreleased]

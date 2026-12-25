@@ -64,7 +64,7 @@ export function Dialog({ title, description, onClose, children, footer, maxWidth
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flex items-start justify-between gap-4 border-b border-neutral-200 px-6 py-4 dark:border-neutral-800">
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <h2 id={titleId} className="text-lg font-semibold tracking-tight">{title}</h2>
             {description && <p id={descriptionId} className="mt-1 text-sm leading-6 text-neutral-500">{description}</p>}
           </div>

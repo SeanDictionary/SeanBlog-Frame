@@ -29,7 +29,7 @@ const POLL_INTERVAL_MS = 1500
  * 版本信息与一键更新弹窗：显示当前 / 最新版本与发布说明，确认后由 updater 服务执行更新，
  * 弹窗内实时滚动显示完整输出。app 在更新期间会被重建，期间显示“服务重启中”，恢复后自动续读。
  */
-export function UpdateDialog({ version }: { version: VersionInfo }) {
+export function UpdateDialog({ version, onOpen }: { version: VersionInfo; onOpen?: () => void }) {
   const [open, setOpen] = useState(false)
   const [runId, setRunId] = useState<string | null>(null)
   const [status, setStatus] = useState<StatusResponse['status'] | null>(null)
@@ -45,6 +45,8 @@ export function UpdateDialog({ version }: { version: VersionInfo }) {
 
   function openDialog() {
     setOpen(true)
+    // 弹窗每次打开都重新检查，避免显示页面加载时的旧结果
+    onOpen?.()
     setUnavailable(false)
     if (runId) void refreshStatus()
   }
@@ -107,6 +109,16 @@ export function UpdateDialog({ version }: { version: VersionInfo }) {
   }
 
   const running = status === 'running' || starting
+  // 标题右侧的状态胶囊：优先级 检查中 / 失败 / 服务不可用 / 有新版本 / 已是最新
+  const statusPill = version.checking
+    ? { text: '检查中', className: 'bg-neutral-100 text-neutral-600 dark:bg-neutral-800 dark:text-neutral-300' }
+    : version.error
+      ? { text: '检查失败', className: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300', hint: 'GitHub 接口不可达或请求次数超限，稍后再试；更新与回退功能不受影响' }
+      : unavailable
+        ? { text: '更新服务不可用', className: 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300', hint: '请先在服务器上执行 bash install.sh 启用 updater 服务' }
+        : version.hasUpdate && version.latest
+          ? { text: `新版本 ${version.latest}`, className: 'bg-orange-100 text-orange-700 dark:bg-orange-950 dark:text-orange-300' }
+          : { text: '已是最新', className: 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300' }
   const _finished = status === 'success' || status === 'failed'
 
   return (
@@ -129,7 +141,12 @@ export function UpdateDialog({ version }: { version: VersionInfo }) {
 
       {open && (
         <Dialog
-          title="框架更新"
+          title={(
+            <span className="flex w-full items-center justify-between gap-3">
+              <span>框架更新</span>
+              <span title={statusPill.hint ?? undefined} className={`rounded-full px-2 py-0.5 text-xs font-medium ${statusPill.className}`}>{statusPill.text}</span>
+            </span>
+          )}
           description={(
             <>
               当前 <code className="font-mono">v{version.current}</code>
@@ -140,29 +157,15 @@ export function UpdateDialog({ version }: { version: VersionInfo }) {
           onClose={() => setOpen(false)}
           footer={(
             <>
+              {version.releaseUrl && <a href={version.releaseUrl} target="_blank" rel="noopener noreferrer" className="mr-auto text-xs text-blue-600 hover:underline dark:text-blue-300">在 GitHub 查看<i className="fa-solid fa-arrow-up-right-from-square ml-1 text-[0.625rem]" aria-hidden="true" /></a>}
               {!running && !unavailable && version.hasUpdate && <Button variant="dark" className="bg-orange-600 hover:bg-orange-700 dark:bg-orange-600 dark:hover:bg-orange-700 dark:text-white" onClick={() => setConfirming('upgrade')}>更新</Button>}
               {!running && !unavailable && <Button variant="outline" onClick={() => setConfirming('rollback')} title="回到上一次升级前的版本">回退</Button>}
               <Button variant="outline" onClick={() => setOpen(false)}>关闭</Button>
             </>
           )}
         >
-          {version.error && (
-            <p className="mb-4 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-amber-800 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200">新版本检查失败（GitHub 接口不可达或请求次数超限），请稍后再试；更新与回退功能不受影响。</p>
-          )}
-          {!version.hasUpdate && !version.checking && !version.error && (
-            <p className="mb-4 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-green-800 dark:border-green-900 dark:bg-green-950/30 dark:text-green-200">已是最新版本。</p>
-          )}
           {version.releaseNotesHtml && (
-            <div className="mb-4">
-              <div className="article-content max-h-64 overflow-auto rounded-md border border-neutral-200 p-4 dark:border-neutral-800" dangerouslySetInnerHTML={{ __html: version.releaseNotesHtml }} />
-              {version.releaseUrl && <a href={version.releaseUrl} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs text-blue-600 hover:underline dark:text-blue-300">在 GitHub 查看</a>}
-            </div>
-          )}
-
-          {unavailable && (
-            <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-amber-800 dark:border-amber-700 dark:bg-amber-950/30 dark:text-amber-200">
-              一键更新服务不可用。请先在服务器上用最新 compose 重新执行一次 <code className="font-mono">bash install.sh</code>（会启用 updater 服务），之后即可在这里更新。
-            </div>
+            <div className="article-content" dangerouslySetInnerHTML={{ __html: version.releaseNotesHtml }} />
           )}
 
           {(logText || running) && (
