@@ -38,7 +38,7 @@ export function Pagination({ currentPage, pageCount, hrefForPage, pageSizeContro
   const pages = pageCount > 1 ? getVisiblePages(currentPage, pageCount) : []
 
   return (
-    <nav className={`flex w-full flex-wrap items-center justify-between gap-3 text-sm ${className}`} aria-label="分页">
+    <nav className={`flex flex-wrap items-center justify-between gap-3 text-sm ${className}`} aria-label="分页">
       <div className="flex items-center gap-1">
         {pageCount > 1 && (currentPage > 1 ? (
           <Link href={hrefForPage(currentPage - 1)} aria-label="上一页" className={`${pageLinkClass(false)} px-2`}>

@@ -330,6 +330,25 @@ export function MediaManager({ initialMedia, meta, filters }: MediaManagerProps)
       <CardHeader
         title="媒体库"
         description={`共 ${meta.total} 项，第 ${page} / ${pageCount} 页${filters.q ? `，搜索「${filters.q}」` : ''}`}
+        action={(
+          <Pagination
+            currentPage={page}
+            pageCount={pageCount}
+            hrefForPage={hrefForPage}
+            pageSizeControl={(
+              <span className="flex items-center gap-1.5">
+                <span className="text-neutral-500">每页</span>
+                <select
+                  value={filters.pageSize}
+                  onChange={(event) => changePageSize(Number(event.target.value))}
+                  className="h-8 rounded-md border border-neutral-300 bg-white px-2 dark:border-neutral-700 dark:bg-neutral-900"
+                >
+                  {PAGE_SIZE_OPTIONS.map((size) => <option key={size} value={size}>{size} 条</option>)}
+                </select>
+              </span>
+            )}
+          />
+        )}
       />
 
       <div className="mb-4 flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
@@ -389,25 +408,6 @@ export function MediaManager({ initialMedia, meta, filters }: MediaManagerProps)
       })}</div>
       {meta.total === 0 && <div className="rounded-lg border border-dashed border-neutral-300 px-5 py-16 text-center text-sm text-neutral-500 dark:border-neutral-700">{filters.q ? '没有匹配的媒体资源。' : '还没有上传媒体资源。'}</div>}
       {meta.total > 0 && visibleMedia.length === 0 && <div className="rounded-lg border border-dashed border-neutral-300 px-5 py-16 text-center text-sm text-neutral-500 dark:border-neutral-700">当前分类下暂无资源。</div>}
-      <div className="mt-4 border-t border-neutral-200 pt-4 text-sm dark:border-neutral-800">
-        <Pagination
-          currentPage={page}
-          pageCount={pageCount}
-          hrefForPage={hrefForPage}
-          pageSizeControl={(
-            <span className="flex items-center gap-1.5">
-              <span className="text-neutral-500">每页</span>
-              <select
-                value={filters.pageSize}
-                onChange={(event) => changePageSize(Number(event.target.value))}
-                className="h-8 rounded-md border border-neutral-300 bg-white px-2 dark:border-neutral-700 dark:bg-neutral-900"
-              >
-                {PAGE_SIZE_OPTIONS.map((size) => <option key={size} value={size}>{size} 条</option>)}
-              </select>
-            </span>
-          )}
-        />
-      </div>
     </Card>
 
     {isDragging && (
