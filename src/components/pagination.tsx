@@ -40,22 +40,18 @@ export function Pagination({ currentPage, pageCount, hrefForPage, pageSizeContro
   return (
     <nav className={`flex w-full flex-wrap items-center justify-between gap-3 text-sm ${className}`} aria-label="分页">
       <div className="flex items-center gap-1">
-        {currentPage > 1 ? (
-          <Link href={hrefForPage(currentPage - 1)} className="inline-flex items-center gap-2 text-text-secondary transition-colors hover:text-accent">
-            <i className="fa-solid fa-arrow-left text-xs" aria-hidden="true" />
-            上一页
+        {pageCount > 1 && (currentPage > 1 ? (
+          <Link href={hrefForPage(currentPage - 1)} aria-label="上一页" className={`${pageLinkClass(false)} px-2`}>
+            <i className="fa-solid fa-chevron-left text-xs" aria-hidden="true" />
           </Link>
-        ) : pageCount > 1 ? (
-          <span className="inline-flex items-center gap-2 text-text-tertiary" aria-disabled="true">
-            <i className="fa-solid fa-arrow-left text-xs" aria-hidden="true" />
-            上一页
-          </span>
         ) : (
-          <span className="text-neutral-500">共 1 页</span>
-        )}
+          <span aria-disabled="true" className="grid size-8 place-items-center px-2 text-text-tertiary">
+            <i className="fa-solid fa-chevron-left text-xs" aria-hidden="true" />
+          </span>
+        ))}
 
         {pages.length > 0 && (
-          <div className="ml-4 flex items-center gap-1" aria-label={`第 ${currentPage} 页，共 ${pageCount} 页`}>
+          <div className="flex items-center gap-1" aria-label={`第 ${currentPage} 页，共 ${pageCount} 页`}>
             {pages.map((page, index) => {
               const previous = pages[index - 1]
               const showGap = previous !== undefined && page - previous > 1
@@ -71,22 +67,19 @@ export function Pagination({ currentPage, pageCount, hrefForPage, pageSizeContro
             })}
           </div>
         )}
-      </div>
 
-      <div className="flex items-center gap-4">
-        {pageSizeControl}
         {pageCount > 1 && (currentPage < pageCount ? (
-          <Link href={hrefForPage(currentPage + 1)} className="inline-flex items-center gap-2 text-text-secondary transition-colors hover:text-accent">
-            下一页
-            <i className="fa-solid fa-arrow-right text-xs" aria-hidden="true" />
+          <Link href={hrefForPage(currentPage + 1)} aria-label="下一页" className={`${pageLinkClass(false)} px-2`}>
+            <i className="fa-solid fa-chevron-right text-xs" aria-hidden="true" />
           </Link>
         ) : (
-          <span className="inline-flex items-center gap-2 text-text-tertiary" aria-disabled="true">
-            下一页
-            <i className="fa-solid fa-arrow-right text-xs" aria-hidden="true" />
+          <span aria-disabled="true" className="grid size-8 place-items-center px-2 text-text-tertiary">
+            <i className="fa-solid fa-chevron-right text-xs" aria-hidden="true" />
           </span>
         ))}
       </div>
+
+      <div className="flex items-center">{pageSizeControl}</div>
     </nav>
   )
 }

@@ -476,7 +476,7 @@ export function ArticleManagementTable({ articles, total, page, pageSize, pageCo
           <EmptyState>当前搜索条件下没有文章。</EmptyState>
         )}
 
-        <div className="mt-4 border-t border-neutral-200 px-4 pt-4 text-sm dark:border-neutral-800">
+        <div className="mt-4 border-t border-neutral-200 px-4 py-4 text-sm dark:border-neutral-800">
         <Pagination
           currentPage={page}
           pageCount={pageCount}
