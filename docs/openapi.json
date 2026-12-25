@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "SeanBlog Frame 后端 API",
-    "version": "0.7.10",
+    "version": "0.7.11",
     "description": "SeanBlog Frame 后端 API 的 OpenAPI 规范。项目采用单管理员模式：公开接口无需认证，/api/admin/* 接口需要有效的 Auth.js 会话 Cookie。文章 Markdown 保存在 content/articles/{articleId}/index.md；PostgreSQL 保存文章元数据与相对内容路径。前台公开页面由 (public) 路由组通过 Handlebars 主题模板渲染为 HTML，不在本规范内。"
   },
   "servers": [
