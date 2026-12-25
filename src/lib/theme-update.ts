@@ -6,7 +6,7 @@
 import { createHash } from 'node:crypto'
 
 import { badRequest } from '@/lib/api/errors'
-import { compareSemver } from '@/lib/theme'
+import { compareSemver } from '@/lib/semver'
 import { createTtlCache } from '@/lib/services/ttl-cache'
 
 export const MAX_THEME_PACKAGE_BYTES = 20 * 1024 * 1024

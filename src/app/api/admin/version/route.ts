@@ -1,6 +1,7 @@
 import packageJson from '@/../package.json'
 import { markdownToHtml } from '@/lib/content/markdown'
 import { createTtlCache } from '@/lib/services/ttl-cache'
+import { compareSemver } from '@/lib/semver'
 import { handleApiError, json } from '@/lib/api/response'
 import { requireAdmin } from '@/lib/auth.utils'
 
@@ -21,24 +22,6 @@ export type VersionCheckResult = {
 // GitHub 未授权 API 每小时每 IP 60 次：结果缓存 10 分钟；失败不缓存，下次请求重试
 const releaseCheckCache = createTtlCache({ ttlMs: 10 * 60_000, name: 'release-check' })
 
-/** 简单语义化版本比较；无法解析的段视为 0。返回 -1/0/1。 */
-function compareSemver(left: string, right: string) {
-  const parse = (value: string) => value
-    .replace(/^v/i, '')
-    .split(/[.+-]/)[0]
-    .split('.')
-    .map((part) => Number.parseInt(part, 10))
-    .filter((n) => Number.isFinite(n))
-  const l = parse(left)
-  const r = parse(right)
-  if (!l.length || !r.length) return 0
-  for (let i = 0; i < Math.max(l.length, r.length); i += 1) {
-    const a = l[i] ?? 0
-    const b = r[i] ?? 0
-    if (a !== b) return a < b ? -1 : 1
-  }
-  return 0
-}
 
 type LatestRelease = { tag: string; notes: string; url: string | null; publishedAt: string | null }
 

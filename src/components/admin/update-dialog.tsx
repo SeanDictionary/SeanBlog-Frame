@@ -29,7 +29,7 @@ const POLL_INTERVAL_MS = 1500
  * 版本信息与一键更新弹窗：显示当前 / 最新版本与发布说明，确认后由 updater 服务执行更新，
  * 弹窗内实时滚动显示完整输出。app 在更新期间会被重建，期间显示“服务重启中”，恢复后自动续读。
  */
-export function UpdateDialog({ version, onOpen }: { version: VersionInfo; onOpen?: () => void }) {
+export function UpdateDialog({ version }: { version: VersionInfo }) {
   const [open, setOpen] = useState(false)
   const [runId, setRunId] = useState<string | null>(null)
   const [status, setStatus] = useState<StatusResponse['status'] | null>(null)
@@ -45,8 +45,6 @@ export function UpdateDialog({ version, onOpen }: { version: VersionInfo; onOpen
 
   function openDialog() {
     setOpen(true)
-    // 弹窗每次打开都重新检查，避免显示页面加载时的旧结果
-    onOpen?.()
     setUnavailable(false)
     if (runId) void refreshStatus()
   }

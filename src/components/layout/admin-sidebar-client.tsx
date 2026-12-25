@@ -91,7 +91,7 @@ export function AdminSidebarClient({ navigation, userName, siteName = 'SeanBlog'
           >
             <span className="whitespace-nowrap text-lg font-semibold leading-tight tracking-tight">{siteName} <span className="inline-block translate-y-0.5 text-base font-normal text-neutral-400">Admin</span></span>
           </Link>
-          <UpdateDialog version={versionCheck} onOpen={() => { void releaseCheck.refresh() }} />
+          <UpdateDialog version={versionCheck} />
         </div>
         <button
           type="button"

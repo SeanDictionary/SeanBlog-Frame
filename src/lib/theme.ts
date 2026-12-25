@@ -6,6 +6,7 @@ import Handlebars from 'handlebars'
 
 import { badRequest, conflict, notFound } from '@/lib/api/errors'
 import { assertThemeName, DEFAULT_THEME_NAME, validateThemeCss } from '@/lib/validations/theme'
+import { compareSemver } from '@/lib/semver'
 import { THEME_SETTINGS_FILENAME, type ThemeSettingsImportMode, type ThemeSettingsSnapshot } from '@/lib/theme/settings-snapshot'
 
 export const THEME_ENGINE = 'seanblog-theme'
@@ -474,20 +475,6 @@ export function normalizeThemeName(value: unknown) {
   return typeof value === 'string' && value !== 'default' ? assertThemeName(value) : DEFAULT_THEME_NAME
 }
 
-/** 简单语义化版本比较；无法解析时返回 0。 */
-export function compareSemver(left: string, right: string) {
-  const parse = (value: string) => value.split('.').map((part) => Number.parseInt(part, 10)).filter((n) => Number.isFinite(n))
-  const leftParts = parse(left)
-  const rightParts = parse(right)
-  if (!leftParts.length || !rightParts.length) return 0
-  const length = Math.max(leftParts.length, rightParts.length)
-  for (let index = 0; index < length; index += 1) {
-    const l = leftParts[index] ?? 0
-    const r = rightParts[index] ?? 0
-    if (l !== r) return l - r
-  }
-  return 0
-}
 
 export async function readThemeManifest(themeName: string) {
   const slug = normalizeThemeName(themeName)
