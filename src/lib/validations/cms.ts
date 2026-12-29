@@ -356,7 +356,17 @@ export const analyticsOverviewQuerySchema = z.object({
 export const analyticsVisitorQuerySchema = paginationQuerySchema.extend({
   start: optionalDateQuery,
   end: optionalDateQuery,
+  /** active：只看尚未离开（正在访问）的记录 */
+  status: z.preprocess(emptyQueryParamToUndefined, z.enum(['active']).optional()).catch(undefined),
 })
+
+export const analyticsLeaveSchema = z
+  .object({
+    path: z.string().trim().min(1).max(2048),
+    visitorId: optionalUuidString,
+    durationSeconds: z.coerce.number().int().min(0).max(86400),
+  })
+  .strict()
 
 export const analyticsFieldStatsQuerySchema = z.object({
   field: z.enum(['country', 'referrer', 'os', 'browser']),
@@ -388,4 +398,5 @@ export type ArticleImportInput = z.infer<typeof articleImportSchema>
 export type AnalyticsEventInput = z.infer<typeof analyticsEventSchema>
 export type AnalyticsQuery = z.infer<typeof analyticsQuerySchema>
 export type AnalyticsVisitorQuery = z.infer<typeof analyticsVisitorQuerySchema>
+export type AnalyticsLeaveInput = z.infer<typeof analyticsLeaveSchema>
 export type OperationLogQuery = z.infer<typeof operationLogQuerySchema>

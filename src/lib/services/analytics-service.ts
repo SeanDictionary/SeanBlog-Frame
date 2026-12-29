@@ -8,7 +8,7 @@ import { getPrisma } from '@/lib/prisma'
 import { pageMeta, paginate } from '@/lib/services/shared'
 import { getPublicArticleWhere } from '@/lib/services/article-visibility'
 import { getSiteSettingsMap } from '@/lib/services/setting-service'
-import type { AnalyticsEventInput, AnalyticsVisitorQuery } from '@/lib/validations/cms'
+import type { AnalyticsEventInput, AnalyticsLeaveInput, AnalyticsVisitorQuery } from '@/lib/validations/cms'
 
 export type AnalyticsGranularity = 'day' | 'week' | 'month'
 export type AnalyticsTrendPoint = {
@@ -40,6 +40,8 @@ export type AnalyticsVisitRecord = {
   isBot: boolean | null
   referrer: string | null
   durationSeconds: number | null
+  /** 正在访问：打开页面时已上报、尚未收到离开请求 */
+  active: boolean
   browserFingerprint: string | null
   hardware: string | null
 }
@@ -163,6 +165,20 @@ function getYesterdayRange() {
   return { start: addDays(today, -1), end: today }
 }
 
+/**
+ * 进行中的访问：打开页面时上报（durationSeconds 为空），离开时补写时长。
+ * 超过该时长仍为空说明离开请求没有发出（浏览器崩溃、断网、页面被直接移除等），视为已离开。
+ */
+export const ACTIVE_VISIT_TIMEOUT_MS = 60 * 60_000
+
+export function activeVisitWhere(now = new Date()): Prisma.AnalyticsEventWhereInput {
+  return { durationSeconds: null, createdAt: { gte: new Date(now.getTime() - ACTIVE_VISIT_TIMEOUT_MS) } }
+}
+
+function isVisitActive(event: { durationSeconds: number | null; createdAt: Date }) {
+  return event.durationSeconds === null && Date.now() - event.createdAt.getTime() < ACTIVE_VISIT_TIMEOUT_MS
+}
+
 function whereForDateRange(start?: Date, end?: Date): Prisma.AnalyticsEventWhereInput {
   if (!start && !end) return {}
 
@@ -240,6 +256,7 @@ function serializeVisitRecord(event: AnalyticsEventWithContent): AnalyticsVisitR
     isBot: event.isBot,
     referrer: event.referrer,
     durationSeconds: event.durationSeconds,
+    active: isVisitActive(event),
     browserFingerprint: event.browserFingerprint,
     hardware: event.hardware,
   }
@@ -413,6 +430,39 @@ export async function createAnalyticsEvent(input: AnalyticsEventInput, metadata:
   return { skipped: false as const, event }
 }
 
+/** 从页面路径推断内容类型与 slug，与统计脚本 getContent 一致（离开请求只带 path）。 */
+function contentFromPath(path: string): Pick<AnalyticsEventInput, 'contentType' | 'slug'> {
+  const match = path.match(/^\/(articles|categories|tags)\/([^/]+)/)
+  if (!match) return { contentType: 'page', slug: null }
+  return { contentType: match[1] === 'articles' ? 'article' : match[1] === 'categories' ? 'category' : 'tag', slug: decodeURIComponent(match[2]) }
+}
+
+/**
+ * 访客离开页面时补写停留时长。优先更新该访客在同一路径上最近一条进行中的访问；
+ * 找不到时（打开时的上报被取消或未到达）直接创建一条带时长的完整访问，保证不丢记录。
+ */
+export async function recordVisitLeave(input: AnalyticsLeaveInput, metadata: RequestMetadata) {
+  const settings = await getAnalyticsSettings()
+  if (!settings.analyticsEnabled) return { skipped: true as const }
+
+  const prisma = getPrisma()
+  const pending = input.visitorId
+    ? await prisma.analyticsEvent.findFirst({
+        where: { visitorId: input.visitorId, path: input.path, ...activeVisitWhere() },
+        orderBy: { createdAt: 'desc' },
+        select: { id: true },
+      })
+    : null
+
+  if (pending) {
+    await prisma.analyticsEvent.update({ where: { id: pending.id }, data: { durationSeconds: input.durationSeconds } })
+    return { skipped: false as const, updated: true as const, event: null }
+  }
+
+  const result = await createAnalyticsEvent({ ...contentFromPath(input.path), path: input.path, visitorId: input.visitorId, durationSeconds: input.durationSeconds }, metadata)
+  return { ...result, updated: false as const }
+}
+
 
 function sumViewsInRange(stats: Array<{ date: Date; views: number }>, start: Date | undefined, end: Date | undefined) {
   return stats
@@ -497,7 +547,10 @@ export async function getAnalyticsVisitors(query: AnalyticsVisitorQuery) {
   // 访问记录列表/详情直接用派生列显示，先懒回填 isBot / os / browser，保证存量行也填好。
   await ensureIsBotWarmed()
   await ensureUaDerivedWarmed()
-  const where = whereForDateRange(query.start ? startOfDay(query.start) : undefined, query.end ? addDays(startOfDay(query.end), 1) : undefined)
+  const where: Prisma.AnalyticsEventWhereInput = {
+    ...whereForDateRange(query.start ? startOfDay(query.start) : undefined, query.end ? addDays(startOfDay(query.end), 1) : undefined),
+    ...(query.status === 'active' ? activeVisitWhere() : {}),
+  }
   const [items, total] = await Promise.all([
     prisma.analyticsEvent.findMany({
       where,

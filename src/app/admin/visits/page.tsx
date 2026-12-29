@@ -61,6 +61,10 @@ export default async function AdminAnalyticsVisitorsPage({ searchParams }: Admin
               <input name="start" type="date" defaultValue={startValue} className="h-8 rounded-md border border-neutral-300 bg-white px-2 dark:border-neutral-700 dark:bg-neutral-900" />
               <span className="text-neutral-500">至</span>
               <input name="end" type="date" defaultValue={endValue} className="h-8 rounded-md border border-neutral-300 bg-white px-2 dark:border-neutral-700 dark:bg-neutral-900" />
+              <select name="status" defaultValue={query.status ?? ''} className="h-8 rounded-md border border-neutral-300 bg-white px-2 dark:border-neutral-700 dark:bg-neutral-900">
+                <option value="">全部状态</option>
+                <option value="active">正在访问</option>
+              </select>
             </AutoSubmitForm>
           }
         />

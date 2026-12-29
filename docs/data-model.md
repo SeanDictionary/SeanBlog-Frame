@@ -333,7 +333,7 @@ model AnalyticsEvent {
   isBot              Boolean?     # 是否为爬虫/自动程序，由 isCrawlerUa 判定（写入时落值，NULL 经统计懒回填补齐）。趋势与各字段统计统一用它排除爬虫
   browserFingerprint String?
   hardware           String?
-  durationSeconds    Int?
+  durationSeconds    Int?          // 停留时长（秒）；为空表示尚未离开（打开页面时上报、离开时经 /api/analytics/events/leave 补写）
   createdAt          DateTime @default(now())
 
   article            Article?  @relation(fields: [articleId], references: [id], onDelete: SetNull)

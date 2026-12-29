@@ -1874,11 +1874,11 @@
             ],
             "minimum": 0,
             "maximum": 86400,
-            "description": "本次页面停留时长。"
+            "description": "停留时长（秒）。打开页面时的上报不传；离开请求必填。"
           }
         },
         "additionalProperties": false,
-        "description": "公开访问统计事件请求体。隐私字段是否保存由后台设置控制。"
+        "description": "访问事件。统计脚本在打开页面时上报（durationSeconds 为空表示尚未离开），离开页面时调用 /api/analytics/events/leave 补报停留时长。"
       },
       "AnalyticsEventReceipt": {
         "type": "object",
@@ -1966,6 +1966,35 @@
             "type": "integer"
           }
         }
+      },
+      "AnalyticsLeaveInput": {
+        "type": "object",
+        "required": [
+          "path",
+          "durationSeconds"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 2048,
+            "description": "离开的页面路径，与打开时上报的 path 一致。"
+          },
+          "visitorId": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "匿名访客 ID，需与打开时上报的一致。"
+          },
+          "durationSeconds": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 86400,
+            "description": "停留时长（秒）。"
+          }
+        },
+        "description": "离开页面时补报停留时长。服务端更新该访客在同一路径上最近一条进行中的访问；找不到时直接创建一条完整访问。"
       }
     },
     "responses": {
@@ -4717,7 +4746,7 @@
         "tags": [
           "公开访问"
         ],
-        "summary": "上报访问事件（sendBeacon，pagehide/visibilitychange）",
+        "summary": "上报访问事件（统计脚本在打开页面时发送，durationSeconds 为空表示尚未离开）",
         "responses": {
           "200": {
             "description": "操作成功。"
@@ -4740,6 +4769,40 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AnalyticsEventInput"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/analytics/events/leave": {
+      "post": {
+        "tags": [
+          "公开访问"
+        ],
+        "summary": "离开页面时补报停留时长（统计脚本在 pagehide / 切到后台时发送）",
+        "responses": {
+          "200": {
+            "description": "操作成功。"
+          },
+          "202": {
+            "description": "已接受。",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsEventReceipt"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "description": "请求体。",
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AnalyticsLeaveInput"
               }
             }
           }

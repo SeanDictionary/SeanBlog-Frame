@@ -2,7 +2,7 @@
 
 import type { Route } from 'next'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
 import { ExternalLink } from '@/components/common/external-link'
 import { Badge } from '@/components/ui/badge'
@@ -72,10 +72,10 @@ function VisitDetailDialog({ visit, onClose }: { visit: AnalyticsVisitRecord; on
   const valueClass = 'min-w-0 break-all text-sm text-neutral-800 dark:text-neutral-100'
 
   return (
-    <Dialog title={<span className="flex items-center gap-2">访问详情{visit.isBot && <Badge tone="amber">爬虫访问</Badge>}</span>} onClose={onClose} maxWidth="lg">
+    <Dialog title={<span className="flex items-center gap-2">访问详情{visit.active && <Badge tone="green">正在访问</Badge>}{visit.isBot && <Badge tone="amber">爬虫访问</Badge>}</span>} onClose={onClose} maxWidth="lg">
         <dl className="divide-y divide-neutral-100 dark:divide-neutral-900">
           <div className={fieldClass}><dt className={labelClass}>访问时间</dt><dd className={valueClass}>{formatDateTime(visit.createdAt)}</dd></div>
-          <div className={fieldClass}><dt className={labelClass}>访问时长</dt><dd className={valueClass}>{formatDurationFull(visit.durationSeconds)}</dd></div>
+          <div className={fieldClass}><dt className={labelClass}>访问时长</dt><dd className={valueClass}>{visit.active ? <ActiveVisitDuration createdAt={visit.createdAt} full /> : formatDurationFull(visit.durationSeconds)}</dd></div>
           <div className={fieldClass}><dt className={labelClass}>访客 ID</dt><dd className={valueClass}>{visit.visitorId ? <Link href={`/admin/visitors/${visit.visitorId}` as Route} className="font-mono text-xs hover:underline cursor-pointer">{visit.visitorId}</Link> : <span className="font-mono text-xs">未采集</span>}</dd></div>
           <div className={fieldClass}><dt className={labelClass}>内容类型</dt><dd className={valueClass}>{visit.contentType}</dd></div>
           <div className={fieldClass}><dt className={labelClass}>访问内容</dt><dd className={valueClass}><Link href={contentHref(visit)} className="font-medium">{visit.contentLabel}</Link><p className="mt-1 flex items-center gap-2 font-mono text-xs text-neutral-500"><span className="break-all">{visit.path}</span><a href={contentHref(visit) as string} target="_blank" rel="noreferrer" className="shrink-0 text-neutral-400 transition-colors hover:text-neutral-950 dark:hover:text-neutral-50" aria-label="在新窗口打开"><i className="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" /></a></p></dd></div>
@@ -98,6 +98,22 @@ function StatsHeaderButton({ label, field, title, onOpen }: { label: string; fie
       {label}
       <i className="fa-solid fa-chart-simple text-[10px]" aria-hidden="true" />
     </button>
+  )
+}
+
+/** 正在访问的记录：每秒刷新已停留时长（打开页面到当前的秒数） */
+function ActiveVisitDuration({ createdAt, full = false }: { createdAt: Date | string; full?: boolean }) {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 1000)
+    return () => window.clearInterval(timer)
+  }, [])
+  const seconds = Math.max(0, Math.round((now - new Date(createdAt).getTime()) / 1000))
+  return (
+    <span className="inline-flex items-center gap-2">
+      <Badge tone="green"><span className="h-1.5 w-1.5 animate-pulse rounded-full bg-green-500" aria-hidden="true" />正在访问</Badge>
+      <span className="text-neutral-500">已停留 {full ? formatDurationFull(seconds) : formatDurationShort(seconds)}</span>
+    </span>
   )
 }
 
@@ -141,7 +157,7 @@ export function VisitRecordTable({ visits, tiny = false, statsScope }: { visits:
                 className={`cursor-pointer transition-colors ${activeId === visit.id ? 'bg-blue-50/70 dark:bg-blue-950/20' : visit.isBot ? 'bg-amber-50/70 dark:bg-amber-950/20' : 'hover:bg-neutral-50 dark:hover:bg-neutral-900/60'}`}
               >
                 <td className="py-3 pl-5 pr-4 font-mono text-xs"><span className="block">{formatDateTime(visit.createdAt)}</span></td>
-                <td className="py-3 pr-4">{formatDurationShort(visit.durationSeconds)}</td>
+                <td className="py-3 pr-4">{visit.active ? <ActiveVisitDuration createdAt={visit.createdAt} /> : formatDurationShort(visit.durationSeconds)}</td>
                 <td className="py-3 pr-4"><Link href={contentHref(visit)} onClick={(event) => event.stopPropagation()} className="block max-w-52 truncate font-medium hover:text-blue-600">{visit.contentLabel}</Link><p className="mt-0.5 flex items-center gap-2 font-mono text-xs text-neutral-500"><span className="max-w-48 truncate">{visit.contentSlug ?? visit.path}</span><a href={contentHref(visit) as string} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()} className="shrink-0 text-neutral-400 transition-colors hover:text-neutral-950 dark:hover:text-neutral-50" aria-label="在新窗口打开"><i className="fa-solid fa-arrow-up-right-from-square" aria-hidden="true" /></a></p></td>
                 {tiny ? null : (
                   <>

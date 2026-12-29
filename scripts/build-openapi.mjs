@@ -358,8 +358,14 @@ set('/api/admin/validate-css', 'post', {
 // ============ 公开访问 ============
 const T_PUB = '公开访问'
 set('/api/analytics/events', 'post', {
-  ...publicOp(T_PUB, '上报访问事件（sendBeacon，pagehide/visibilitychange）', {
+  ...publicOp(T_PUB, '上报访问事件（统计脚本在打开页面时发送，durationSeconds 为空表示尚未离开）', {
     requestBody: jsonBody('#/components/schemas/AnalyticsEventInput'),
+    responses: { 202: jsonOk('#/components/schemas/AnalyticsEventReceipt', '已接受。') },
+  }),
+})
+set('/api/analytics/events/leave', 'post', {
+  ...publicOp(T_PUB, '离开页面时补报停留时长（统计脚本在 pagehide / 切到后台时发送）', {
+    requestBody: jsonBody('#/components/schemas/AnalyticsLeaveInput'),
     responses: { 202: jsonOk('#/components/schemas/AnalyticsEventReceipt', '已接受。') },
   }),
 })

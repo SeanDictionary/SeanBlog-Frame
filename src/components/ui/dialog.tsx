@@ -13,19 +13,26 @@ type DialogProps = {
   children?: ReactNode
   /** 底部操作区（按钮） */
   footer?: ReactNode
+  /**
+   * 布局：default 为「标题栏 / 正文 / 页脚」三段式（表单、详情、长内容）；
+   * compact 为紧凑的单块布局（标题 + 一句说明 + 右下角按钮），用于确认框等短提示。
+   */
+  layout?: 'default' | 'compact'
+  /** compact 布局下标题左侧的图标 */
+  icon?: ReactNode
   /** 最大宽度，默认 2xl */
-  maxWidth?: 'md' | 'lg' | 'xl' | '2xl' | '3xl'
+  maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl'
   /** 是否显示右上角关闭按钮，默认显示 */
   showClose?: boolean
 }
 
-const MAX_WIDTHS = { md: 'max-w-md', lg: 'max-w-lg', xl: 'max-w-xl', '2xl': 'max-w-2xl', '3xl': 'max-w-3xl' } as const
+const MAX_WIDTHS = { sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-lg', xl: 'max-w-xl', '2xl': 'max-w-2xl', '3xl': 'max-w-3xl' } as const
 
 /**
  * 后台通用弹窗：遮罩、Esc 关闭、点击遮罩关闭、打开时聚焦关闭按钮、锁定页面滚动。
  * 内容区可滚动；页脚放操作按钮。所有后台弹窗（含确认框）统一使用本组件。
  */
-export function Dialog({ title, description, onClose, children, footer, maxWidth = '2xl', showClose = true }: DialogProps) {
+export function Dialog({ title, description, onClose, children, footer, maxWidth = '2xl', showClose = true, layout = 'default', icon }: DialogProps) {
   const titleId = useId()
   const descriptionId = useId()
   const closeRef = useRef<HTMLButtonElement | null>(null)
@@ -63,6 +70,25 @@ export function Dialog({ title, description, onClose, children, footer, maxWidth
         className={`flex max-h-[85vh] w-full flex-col rounded-lg border border-neutral-200 bg-white shadow-xl dark:border-neutral-800 dark:bg-neutral-950 ${MAX_WIDTHS[maxWidth]}`}
         onClick={(event) => event.stopPropagation()}
       >
+        {layout === 'compact' ? (
+          <div className="relative overflow-y-auto p-6">
+            <div className="flex gap-3 pr-6">
+              {icon && <div className="mt-0.5 shrink-0 text-xl leading-none">{icon}</div>}
+              <div className="min-w-0">
+                <h2 id={titleId} className="text-base font-semibold text-neutral-950 dark:text-neutral-50">{title}</h2>
+                {description && <p id={descriptionId} className="mt-1.5 text-sm leading-6 text-neutral-600 dark:text-neutral-400">{description}</p>}
+              </div>
+            </div>
+            {children}
+            {footer && <div className="mt-6 flex flex-wrap items-center justify-end gap-2">{footer}</div>}
+            {showClose && (
+              <Button ref={closeRef} variant="outline" size="xs" onClick={onClose} aria-label="关闭" title="关闭" className="absolute right-3 top-3 h-7 w-7 p-0 text-neutral-500 dark:text-neutral-400">
+                <i className="fa-solid fa-xmark" aria-hidden="true" />
+              </Button>
+            )}
+          </div>
+        ) : (
+        <>
         <div className="flex items-start justify-between gap-4 border-b border-neutral-200 px-6 py-4 dark:border-neutral-800">
           <div className="min-w-0 flex-1">
             <h2 id={titleId} className="text-lg font-semibold tracking-tight">{title}</h2>
@@ -72,6 +98,8 @@ export function Dialog({ title, description, onClose, children, footer, maxWidth
         </div>
         {children && <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 text-sm">{children}</div>}
         {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-neutral-200 px-6 py-4 dark:border-neutral-800">{footer}</div>}
+        </>
+        )}
       </div>
     </div>,
     document.body,
@@ -102,8 +130,11 @@ export function ConfirmDialog({ open, title, message, confirmLabel = '确认', d
 
   return (
     <Dialog
-      maxWidth="md"
+      layout="compact"
+      maxWidth="sm"
+      icon={danger ? <i className="fa-solid fa-triangle-exclamation text-red-600 dark:text-red-400" aria-hidden="true" /> : undefined}
       title={finalStep && requireReconfirm ? `再次确认：${title}` : title}
+      description={finalStep && requireReconfirm ? undefined : message}
       onClose={() => { onClose(); setStep(1) }}
       footer={(
         <>
@@ -114,11 +145,9 @@ export function ConfirmDialog({ open, title, message, confirmLabel = '确认', d
         </>
       )}
     >
-      <div className="text-sm leading-6 text-neutral-600 dark:text-neutral-400">
-        {finalStep && requireReconfirm
-          ? <>操作将立即执行且不可撤销，确定继续吗？{message && <span className="mt-2 block">{message}</span>}</>
-          : message}
-      </div>
+      {message && (finalStep && requireReconfirm
+        ? <p className="mt-3 text-sm leading-6 text-neutral-600 dark:text-neutral-400">操作将立即执行且不可撤销，确定继续吗？{message}</p>
+        : null)}
     </Dialog>
   )
 }
