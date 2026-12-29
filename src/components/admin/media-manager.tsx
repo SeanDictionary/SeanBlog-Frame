@@ -1,9 +1,9 @@
 'use client'
 
 import { Pagination } from '@/components/pagination'
-import { Button } from '@/components/ui/button'
-import { useConfirm } from '@/components/ui/dialog'
-import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import { Button, LinkButton } from '@/components/ui/button'
+import { Dialog, useConfirm } from '@/components/ui/dialog'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useTransition } from 'react'
 import type { Route } from 'next'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 
@@ -49,6 +49,115 @@ function toFiles(list: FileList | File[]) {
   return Array.from(list).filter((file): file is File => file instanceof File)
 }
 
+const PREVIEW_ZOOM_MIN = 0.25
+const PREVIEW_ZOOM_MAX = 8
+const PREVIEW_ZOOM_STEP = 1.25
+// 滚轮每格 deltaY 约为 100，对应约 11% 的缩放变化
+const PREVIEW_WHEEL_ZOOM_SENSITIVITY = 0.0011
+
+/**
+ * 图片预览弹窗：图片铺满正文区，底部 + / − 缩放（显示百分比），滚轮以鼠标位置为中心缩放，
+ * 放大后按住拖动查看；滚动条隐藏。正文区高度固定，不随缩放变化。
+ */
+function ImagePreviewDialog({ item, onClose }: { item: Media; onClose: () => void }) {
+  const [zoom, setZoom] = useState(1)
+  const [naturalSize, setNaturalSize] = useState<{ width: number; height: number } | null>(null)
+  const viewportRef = useRef<HTMLDivElement | null>(null)
+  const dragState = useRef<{ x: number; y: number; left: number; top: number; dragging: boolean } | null>(null)
+  // 滚轮缩放时鼠标指向的图片位置：缩放前后保持在鼠标下方
+  const zoomAnchor = useRef<{ x: number; y: number; clientX: number; clientY: number } | null>(null)
+
+  const clampZoom = (value: number) => Math.min(PREVIEW_ZOOM_MAX, Math.max(PREVIEW_ZOOM_MIN, Number(value.toFixed(4))))
+  const zoomBy = (factor: number) => setZoom((previous) => clampZoom(previous * factor))
+
+  // React 的 onWheel 是被动监听，无法阻止页面滚动，这里用原生监听
+  useEffect(() => {
+    const scrollViewport: HTMLDivElement | null = viewportRef.current
+    if (!scrollViewport) return
+    const handleWheel = (event: WheelEvent) => {
+      event.preventDefault()
+      const image = scrollViewport.querySelector('img')
+      if (!image) return
+      const rect = scrollViewport.getBoundingClientRect()
+      const box = image.getBoundingClientRect()
+      zoomAnchor.current = {
+        x: (event.clientX - rect.left + scrollViewport.scrollLeft - image.offsetLeft) / box.width,
+        y: (event.clientY - rect.top + scrollViewport.scrollTop - image.offsetTop) / box.height,
+        clientX: event.clientX - rect.left,
+        clientY: event.clientY - rect.top,
+      }
+      setZoom((previous) => clampZoom(previous * Math.exp(-event.deltaY * PREVIEW_WHEEL_ZOOM_SENSITIVITY)))
+    }
+    scrollViewport.addEventListener('wheel', handleWheel, { passive: false })
+    return () => scrollViewport.removeEventListener('wheel', handleWheel)
+  }, [])
+
+  useLayoutEffect(() => {
+    const viewport = viewportRef.current
+    const anchor = zoomAnchor.current
+    if (!viewport || !anchor) return
+    const image = viewport.querySelector("img")
+    if (!image) return
+    const box = image.getBoundingClientRect()
+    viewport.scrollLeft = image.offsetLeft + anchor.x * box.width - anchor.clientX
+    viewport.scrollTop = image.offsetTop + anchor.y * box.height - anchor.clientY
+  }, [zoom])
+
+  return (
+    <Dialog
+      title={<span className="block truncate">{item.filename}</span>}
+      description={<>{item.mimeType} · {formatSize(item.size)}{naturalSize && <> · {naturalSize.width} × {naturalSize.height}</>}</>}
+      onClose={onClose}
+      maxWidth="3xl"
+      // 正文区高度固定；图片区域随主题切换底色，隐藏滚动条
+      bodyClassName="flex h-[65vh] shrink-0 overflow-hidden bg-neutral-100 dark:bg-neutral-950"
+      footer={(
+        <>
+          <div className="mr-auto flex items-center gap-1">
+            <Button variant="outline" size="sm" onClick={() => zoomBy(1 / PREVIEW_ZOOM_STEP)} disabled={zoom <= PREVIEW_ZOOM_MIN} aria-label="缩小" title="缩小"><i className="fa-solid fa-minus" aria-hidden="true" /></Button>
+            <button type="button" onClick={() => setZoom(1)} className="w-14 text-center font-mono text-xs text-neutral-600 hover:text-neutral-950 dark:text-neutral-400 dark:hover:text-neutral-50" title="恢复原始大小">{Math.round(zoom * 100)}%</button>
+            <Button variant="outline" size="sm" onClick={() => zoomBy(PREVIEW_ZOOM_STEP)} disabled={zoom >= PREVIEW_ZOOM_MAX} aria-label="放大" title="放大"><i className="fa-solid fa-plus" aria-hidden="true" /></Button>
+          </div>
+          <LinkButton href={item.url} variant="outline" target="_blank" rel="noreferrer">原图</LinkButton>
+          <Button variant="outline" onClick={onClose}>关闭</Button>
+        </>
+      )}
+    >
+      <div
+        ref={viewportRef}
+        className={`relative flex min-h-0 w-full flex-1 overflow-auto ${zoom > 1 ? 'cursor-grab active:cursor-grabbing' : ''}`}
+        // 全局样式给所有元素设了 scrollbar-width: thin，这里用行内样式覆盖以隐藏滚动条
+        style={{ scrollbarWidth: 'none' }}
+        onPointerDown={(event) => {
+          if (zoom <= 1) return
+          dragState.current = { x: event.clientX, y: event.clientY, left: event.currentTarget.scrollLeft, top: event.currentTarget.scrollTop, dragging: false }
+          try { event.currentTarget.setPointerCapture(event.pointerId) } catch { /* 指针已释放时忽略 */ }
+        }}
+        onPointerMove={(event) => {
+          const drag = dragState.current
+          if (!drag) return
+          const dx = event.clientX - drag.x
+          const dy = event.clientY - drag.y
+          if (!drag.dragging && Math.hypot(dx, dy) < 4) return
+          drag.dragging = true
+          event.currentTarget.scrollLeft = drag.left - dx
+          event.currentTarget.scrollTop = drag.top - dy
+        }}
+        onPointerUp={() => { dragState.current = null }}
+      >
+        <img
+          src={item.url}
+          alt={item.filename}
+          draggable={false}
+          onLoad={(event) => setNaturalSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
+          className={`m-auto max-w-none shrink-0 select-none ${naturalSize ? '' : 'max-h-full'}`}
+          style={naturalSize ? { width: `min(${Math.round(naturalSize.width * zoom)}px, calc(${zoom * 100}% - 2rem))` } : undefined}
+        />
+      </div>
+    </Dialog>
+  )
+}
+
 // Mirrors the page-number layout used by /admin/visits: 1 … n with ellipses.
 export function MediaManager({ initialMedia, meta, filters }: MediaManagerProps) {
   const [confirmDialog, confirm] = useConfirm()
@@ -58,6 +167,9 @@ export function MediaManager({ initialMedia, meta, filters }: MediaManagerProps)
   const toast = useAdminToast()
   const [media, setMedia] = useState(initialMedia)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [preview, setPreview] = useState<Media | null>(null)
+  // 页面内元素（缩略图等）的拖动也会带上 Files 类型，丢弃时会被当成上传；记录来源后忽略。
+  const internalDrag = useRef(false)
   const [filter, setFilter] = useState<MediaCategory | 'all'>('all')
   const [searchText, setSearchText] = useState(filters.q)
   const [isPending, startTransition] = useTransition()
@@ -216,7 +328,7 @@ export function MediaManager({ initialMedia, meta, filters }: MediaManagerProps)
   }
 
   function handleDragEnter(event: React.DragEvent<HTMLDivElement>) {
-    if (!hasFileTypes(event.dataTransfer)) return
+    if (internalDrag.current || !hasFileTypes(event.dataTransfer)) return
     event.preventDefault()
     dragCounter.current += 1
     setIsDragging(true)
@@ -234,7 +346,7 @@ export function MediaManager({ initialMedia, meta, filters }: MediaManagerProps)
   }
 
   function handleDrop(event: React.DragEvent<HTMLDivElement>) {
-    if (!hasFileTypes(event.dataTransfer)) return
+    if (internalDrag.current || !hasFileTypes(event.dataTransfer)) return
     event.preventDefault()
     dragCounter.current = 0
     setIsDragging(false)
@@ -312,6 +424,8 @@ export function MediaManager({ initialMedia, meta, filters }: MediaManagerProps)
     onDragOver={handleDragOver}
     onDragLeave={handleDragLeave}
     onDrop={handleDrop}
+    onDragStartCapture={() => { internalDrag.current = true }}
+    onDragEndCapture={() => { internalDrag.current = false }}
   >
     <Card padding="lg">
       <div className="flex flex-wrap items-start justify-between gap-4">
@@ -396,9 +510,13 @@ export function MediaManager({ initialMedia, meta, filters }: MediaManagerProps)
             <label className="inline-flex items-center gap-2"><input type="checkbox" checked={selectedIds.includes(item.id)} onChange={() => toggleSelected(item.id)} /> 选择</label>
             <button type="button" disabled={isPending} onClick={() => remove(item.id)} className="text-red-600 disabled:opacity-50">删除</button>
           </div>
-          <a href={item.url} target="_blank" rel="noreferrer" className="grid aspect-video place-items-center bg-neutral-100 dark:bg-neutral-900">
-            {item.mimeType.startsWith('image/') ? <img src={item.url} alt={item.filename} className="size-full object-cover" /> : <i className={`${category.icon} text-3xl text-neutral-400`} aria-hidden="true" />}
-          </a>
+          {item.mimeType.startsWith('image/')
+            ? <button type="button" onClick={() => setPreview(item)} title="点击预览" className="grid aspect-video w-full place-items-center bg-neutral-100 dark:bg-neutral-900">
+                <img src={item.url} alt={item.filename} draggable={false} className="size-full cursor-zoom-in object-cover" />
+              </button>
+            : <a href={item.url} target="_blank" rel="noreferrer" className="grid aspect-video place-items-center bg-neutral-100 dark:bg-neutral-900">
+                <i className={`${category.icon} text-3xl text-neutral-400`} aria-hidden="true" />
+              </a>}
           <div className="p-4">
             <p className="truncate font-medium">{item.filename}</p>
             <p className="mt-1 truncate font-mono text-xs text-neutral-500">{item.key}</p>
@@ -418,6 +536,7 @@ export function MediaManager({ initialMedia, meta, filters }: MediaManagerProps)
         </div>
       </div>
     )}
+      {preview && <ImagePreviewDialog item={preview} onClose={() => setPreview(null)} />}
       {confirmDialog}
   </div>
 }

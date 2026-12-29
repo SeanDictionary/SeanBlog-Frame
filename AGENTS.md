@@ -77,7 +77,7 @@
 
 | 需求 | 必须使用 | 禁止 |
 |---|---|---|
-| 弹窗 | `Dialog`（`@/components/ui/dialog`）：遮罩、Esc、焦点；默认三段式（标题栏 / 正文 / 页脚）用于表单与详情，`layout="compact"`（标题 + 说明 + 右下角按钮）用于确认框等短提示 | 手写 `fixed inset-0` 弹窗 |
+| 弹窗 | `Dialog`（`@/components/ui/dialog`）：遮罩、Esc、焦点；默认三段式（标题栏 / 正文 / 页脚）用于表单与详情，`layout="compact"`（标题 + 说明 + 右下角按钮）用于确认框等短提示；内容需铺满正文时传 `bodyClassName` | 手写 `fixed inset-0` 弹窗 |
 | 确认框 | `ConfirmDialog` 组件或 `useConfirm()`（同一文件）；破坏性操作传 `danger`，重大操作传 `requireReconfirm` | `window.confirm` / `alert` / `prompt`（仅浏览器同步离开保护可用 `confirm`） |
 | 按钮 | `Button`（`@/components/ui/button`）：`variant` dark / outline / danger / danger-outline，`size` xs / sm / md；`type="submit"` 需显式传入 | 手写 `<button className="rounded-md bg-neutral-950 …">` 之类的样式串 |
 | 状态徽章 | `Badge` + `@/lib/status-labels` 中集中的文案 / 颜色映射 | 在各页面重复定义「待审核 / 已通过 …」映射 |

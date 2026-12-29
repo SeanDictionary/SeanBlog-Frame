@@ -47,9 +47,9 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   )
 })
 
-export function LinkButton({ href, variant = 'outline', size = 'md', children, className = '' }: BaseProps & { href: string }) {
+export function LinkButton({ href, variant = 'outline', size = 'md', children, className = '', target, rel }: BaseProps & { href: string; target?: string; rel?: string }) {
   return (
-    <a href={href} className={`inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors ${VARIANTS[variant]} ${SIZES[size]} ${className}`}>
+    <a href={href} target={target} rel={rel} className={`inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors ${VARIANTS[variant]} ${SIZES[size]} ${className}`}>
       {children}
     </a>
   )

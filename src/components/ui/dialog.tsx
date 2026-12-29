@@ -20,6 +20,11 @@ type DialogProps = {
   layout?: 'default' | 'compact'
   /** compact 布局下标题左侧的图标 */
   icon?: ReactNode
+  /**
+   * default 布局的正文区样式。默认为可滚动加内边距；需要内容铺满正文（如图片预览）时
+   * 传入自定义类，会整体替换默认的「撑满剩余高度、可滚动、带内边距」样式。
+   */
+  bodyClassName?: string
   /** 最大宽度，默认 2xl */
   maxWidth?: 'sm' | 'md' | 'lg' | 'xl' | '2xl' | '3xl'
   /** 是否显示右上角关闭按钮，默认显示 */
@@ -32,7 +37,7 @@ const MAX_WIDTHS = { sm: 'max-w-sm', md: 'max-w-md', lg: 'max-w-lg', xl: 'max-w-
  * 后台通用弹窗：遮罩、Esc 关闭、点击遮罩关闭、打开时聚焦关闭按钮、锁定页面滚动。
  * 内容区可滚动；页脚放操作按钮。所有后台弹窗（含确认框）统一使用本组件。
  */
-export function Dialog({ title, description, onClose, children, footer, maxWidth = '2xl', showClose = true, layout = 'default', icon }: DialogProps) {
+export function Dialog({ title, description, onClose, children, footer, maxWidth = '2xl', showClose = true, layout = 'default', icon, bodyClassName }: DialogProps) {
   const titleId = useId()
   const descriptionId = useId()
   const closeRef = useRef<HTMLButtonElement | null>(null)
@@ -96,7 +101,7 @@ export function Dialog({ title, description, onClose, children, footer, maxWidth
           </div>
           {showClose && <Button ref={closeRef} variant="dark" size="sm" onClick={onClose}>关闭</Button>}
         </div>
-        {children && <div className="min-h-0 flex-1 overflow-y-auto px-6 py-4 text-sm">{children}</div>}
+        {children && <div className={bodyClassName ? `text-sm ${bodyClassName}` : 'min-h-0 flex-1 overflow-y-auto px-6 py-4 text-sm'}>{children}</div>}
         {footer && <div className="flex flex-wrap items-center justify-end gap-2 border-t border-neutral-200 px-6 py-4 dark:border-neutral-800">{footer}</div>}
         </>
         )}
