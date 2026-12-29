@@ -33,6 +33,9 @@
     }
   }
 
+  // localStorage 键名，与 src/lib/client/identity.ts 一致。getVisitorId 依赖它，缺失时访客标识恒为 null。
+  var VISITOR_STORAGE_KEY = 'seanblog:analytics-visitor-id'
+
   function getVisitorId() {
     try {
       var existing = window.localStorage.getItem(VISITOR_STORAGE_KEY)
@@ -123,44 +126,55 @@
   var referrer = document.referrer
   var sent = false
 
-  function send() {
-    if (sent) return
-    sent = true
+  // 打开页面即上报访问（durationSeconds 为空 = 尚未离开），离开时再补报停留时长。
+  // 访客记录随访问在打开页面时产生，后台据此显示「正在访问」。
+  // 访客 ID 在打开页面时确定，打开与离开两次请求使用同一个，服务端才能把离开时长写回这条访问。
+  var visitVisitorId = getVisitorId()
+  var createController = typeof AbortController === 'function' ? new AbortController() : null
+  var created = false
 
-    var durationSeconds = Math.max(0, Math.round((Date.now() - startedAt) / 1000))
+  function buildPayload(durationSeconds) {
     var content = getContent(fullPath)
-    var payload = {
+    return {
       path: fullPath,
       contentType: content.contentType,
       slug: content.slug,
-      visitorId: getVisitorId(),
+      visitorId: visitVisitorId,
       referrer: referrer || null,
       browserFingerprint: getBrowserFingerprint(),
       hardware: getHardwareSummary(),
       durationSeconds: durationSeconds,
     }
-    var body = JSON.stringify(payload)
+  }
 
+  function postJson(url, payload, onDone) {
     try {
-      if (navigator.sendBeacon) {
-        navigator.sendBeacon('/api/analytics/events', new Blob([body], { type: 'application/json' }))
-        return
-      }
-    } catch {
-      // sendBeacon 不可用则回退 fetch
-    }
-
-    try {
-      fetch('/api/analytics/events', {
+      fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: body,
+        body: JSON.stringify(payload),
         keepalive: true,
-      })['catch'](function () {})
+        signal: createController ? createController.signal : undefined,
+      }).then(onDone)['catch'](function () {})
     } catch {
       // 静默失败，不影响页面
     }
   }
+
+  function send() {
+    if (sent) return
+    sent = true
+
+    var durationSeconds = Math.max(0, Math.round((Date.now() - startedAt) / 1000))
+    // 打开时的上报尚未返回就离开：取消它，只发离开请求（服务端找不到进行中的访问时会直接创建
+    // 完整记录），避免同一次访问被记成两条。
+    if (!created) createController.abort()
+    postJson('/api/analytics/events/leave', { visitorId: visitVisitorId, path: fullPath, durationSeconds: durationSeconds })
+  }
+
+  postJson('/api/analytics/events', buildPayload(null), function (response) {
+    created = response.ok
+  })
 
   function handleVisibilityChange() {
     if (document.visibilityState === 'hidden') send()
