@@ -13,6 +13,7 @@ export const pruneOperationLogsTask: TaskDefinition = {
   description: '删除早于「访问统计与隐私 → 操作日志保留天数」（默认 365 天）的操作日志。可随时运行，也建议定期运行。',
   tags: ['清理'],
   estimatedDuration: '数秒',
+  caution: '被删除的操作日志无法恢复；删除后可在本次运行的详情里查看删除数量。',
   async run(ctx) {
     const settings = await getSiteSettingsMapSafe()
     const parsed = Number(settings[RETENTION_SETTING_KEY])

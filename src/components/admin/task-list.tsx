@@ -11,6 +11,7 @@ import { useState, useTransition } from 'react'
 import { useAdminToast } from '@/components/admin/admin-toast-provider'
 import { Badge } from '@/components/ui/badge'
 import { taskRunStatusBadges } from '@/lib/status-labels'
+import { watchTaskRun } from '@/components/admin/task-run-watch'
 
 export type TaskItem = {
   key: string
@@ -35,13 +36,14 @@ export function TaskList({ tasks: initialTasks }: { tasks: TaskItem[] }) {
   const [, startTransition] = useTransition()
 
   async function run(task: TaskItem) {
-    if (!(await confirm({ title: `运行任务「${task.name}」？`, message: task.caution, confirmLabel: '运行' }))) return
+    if (!(await confirm({ title: `运行任务「${task.name}」？`, message: task.caution ?? task.description, confirmLabel: '运行' }))) return
     setPendingKey(task.key)
     startTransition(async () => {
       try {
         const response = await fetch(`/api/admin/tasks/${encodeURIComponent(task.key)}/run`, { method: 'POST' })
         const data = (await response.json()) as { runId?: string; error?: { message?: string } }
         if (!response.ok || !data.runId) throw new Error(data.error?.message ?? '启动失败。')
+        watchTaskRun({ id: data.runId, taskKey: task.key, taskName: task.name })
         toast.success(`任务「${task.name}」已开始运行。`)
         setTasks((previous) => previous.map((item) => (item.key === task.key ? { ...item, running: true, runningRunId: data.runId! } : item)))
         router.refresh()

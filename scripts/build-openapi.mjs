@@ -409,6 +409,12 @@ set('/api/admin/tasks/runs', 'get', {
     responses: { 200: jsonOkInline({ items: { type: 'array', items: { $ref: '#/components/schemas/TaskRun' } }, meta: { $ref: '#/components/schemas/PageMeta' } }) },
   }),
 })
+set('/api/admin/tasks/runs/watch', 'get', {
+  ...op(T_TASK, '按运行记录 id 批量查询状态（任务完成提醒轮询，不含日志）', {
+    parameters: [{ name: 'ids', in: 'query', required: true, schema: { type: 'string', description: '逗号分隔的运行记录 id，最多 50 个。' } }],
+    responses: { 200: jsonOkInline({ items: { type: 'array', items: { type: 'object', additionalProperties: true, description: 'id / taskKey / taskName / status / summary' } } }, '状态列表。') },
+  }),
+})
 set('/api/admin/tasks/runs/{id}', 'get', {
   ...op(T_TASK, '单次运行详情（含逐条日志）', {
     parameters: [{ name: 'id', in: 'path', required: true, schema: { type: 'string' } }],

@@ -3,6 +3,7 @@ import type { Metadata } from 'next'
 
 import { AdminIdentityBootstrap } from '@/components/admin/admin-identity-bootstrap'
 import { AdminToastProvider } from '@/components/admin/admin-toast-provider'
+import { TaskRunCompletionNotifier } from '@/components/admin/task-run-watch'
 import { AdminSidebar } from '@/components/layout/admin-sidebar'
 import { getAdminSession } from '@/lib/auth.utils'
 
@@ -26,6 +27,7 @@ export default async function AdminLayout({
 
   return (
     <AdminToastProvider>
+      <TaskRunCompletionNotifier />
       <AdminIdentityBootstrap />
       <div className="flex min-h-screen bg-neutral-50 text-neutral-950 dark:bg-neutral-900 dark:text-neutral-50">
         <AdminSidebar session={session} />

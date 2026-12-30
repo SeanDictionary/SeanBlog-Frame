@@ -1,5 +1,6 @@
 import { notFound } from '@/lib/api/errors'
 import { getPrisma } from '@/lib/prisma'
+import { compareSemver } from '@/lib/semver'
 import type { Prisma } from '@prisma/client'
 import { frameworkUpdateTasks, maintenanceTasks } from './registry'
 import { getRunningRunId, isTaskRunning, markInterruptedRuns } from './runner'
@@ -7,19 +8,6 @@ import { syncRunningUpdateRuns } from '@/lib/services/update-service'
 import type { TaskDefinition, TaskLogEntry, TaskRunRecord, TaskRunStatus } from './types'
 
 const STATUS_VALUES: TaskRunStatus[] = ['running', 'success', 'failed', 'interrupted']
-
-/** 与 /api/admin/version 相同的语义化版本比较；无法解析返回 0。 */
-function compareSemver(left: string, right: string) {
-  const parse = (value: string) => value.replace(/^v/i, '').split(/[.+-]/)[0].split('.').map((p) => Number.parseInt(p, 10)).filter((n) => Number.isFinite(n))
-  const l = parse(left)
-  const r = parse(right)
-  for (let i = 0; i < Math.max(l.length, r.length); i++) {
-    const a = l[i] ?? 0
-    const b = r[i] ?? 0
-    if (a !== b) return a < b ? -1 : 1
-  }
-  return 0
-}
 
 function toRunRecord(run: Omit<Prisma.MaintenanceTaskRunGetPayload<Record<string, never>>, 'logs'> & { logs?: unknown }): TaskRunRecord {
   const { logs: _, ...rest } = run
@@ -81,6 +69,16 @@ export async function getRun(id: string) {
   if (!run) throw notFound('Task run not found.')
   const logs = Array.isArray(run.logs) ? (run.logs as TaskLogEntry[]) : []
   return { ...toRunRecord(run), logs }
+}
+
+/** 批量读取运行状态（任务完成提醒用），不含日志。进行中的更新记录先同步一次。 */
+export async function getRunStatuses(ids: string[]) {
+  await syncRunningUpdateRuns().catch(() => undefined)
+  const runs = await getPrisma().maintenanceTaskRun.findMany({
+    where: { id: { in: ids } },
+    select: { id: true, taskKey: true, taskName: true, status: true, summary: true },
+  })
+  return runs as Array<{ id: string; taskKey: string; taskName: string; status: TaskRunStatus; summary: string | null }>
 }
 
 export function isTaskRunStatus(value: unknown): value is TaskRunStatus {

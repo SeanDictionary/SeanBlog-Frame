@@ -10,13 +10,17 @@ type AdminToast = {
   level: AdminToastLevel
   visible: boolean
   exiting: boolean
+  /** 可选的跳转链接，如「查看运行详情」 */
+  link?: { href: string; label: string }
 }
 
+type AdminToastOptions = { link?: { href: string; label: string } }
+
 type AdminToastContextValue = {
-  info: (text: string) => void
-  success: (text: string) => void
-  error: (text: string) => void
-  notify: (text: string, level?: AdminToastLevel) => void
+  info: (text: string, options?: AdminToastOptions) => void
+  success: (text: string, options?: AdminToastOptions) => void
+  error: (text: string, options?: AdminToastOptions) => void
+  notify: (text: string, level?: AdminToastLevel, options?: AdminToastOptions) => void
 }
 
 const AdminToastContext = createContext<AdminToastContextValue | null>(null)
@@ -55,7 +59,7 @@ export function AdminToastProvider({ children }: { children: React.ReactNode }) 
     }, TOAST_EXIT_ANIMATION_MS)
   }, [])
 
-  const notify = useCallback((text: string, level: AdminToastLevel = 'info') => {
+  const notify = useCallback((text: string, level: AdminToastLevel = 'info', options?: AdminToastOptions) => {
     const trimmedText = text.trim()
     if (!trimmedText) return
 
@@ -68,7 +72,7 @@ export function AdminToastProvider({ children }: { children: React.ReactNode }) 
 
     const id = toastIdRef.current + 1
     toastIdRef.current = id
-    setToasts((previous) => [...previous, { id, text: trimmedText, level, visible: false, exiting: false }])
+    setToasts((previous) => [...previous, { id, text: trimmedText, level, visible: false, exiting: false, link: options?.link }])
     window.setTimeout(() => {
       setToasts((previous) => previous.map((toast) => (toast.id === id ? { ...toast, visible: true } : toast)))
     }, 20)
@@ -77,9 +81,9 @@ export function AdminToastProvider({ children }: { children: React.ReactNode }) 
 
   const value = useMemo<AdminToastContextValue>(() => ({
     notify,
-    info: (text: string) => notify(text, 'info'),
-    success: (text: string) => notify(text, 'success'),
-    error: (text: string) => notify(text, 'error'),
+    info: (text: string, options?: AdminToastOptions) => notify(text, 'info', options),
+    success: (text: string, options?: AdminToastOptions) => notify(text, 'success', options),
+    error: (text: string, options?: AdminToastOptions) => notify(text, 'error', options),
   }), [notify])
 
   useLayoutEffect(() => {
@@ -131,7 +135,12 @@ export function AdminToastProvider({ children }: { children: React.ReactNode }) 
               >
                 <div className="flex items-start gap-3">
                   <i className={`${style.icon} mt-0.5 text-xs`} aria-hidden="true" />
-                  <p className="min-w-0 flex-1 break-words">{toast.text}</p>
+                  <div className="min-w-0 flex-1">
+                    <p className="break-words">{toast.text}</p>
+                    {toast.link && (
+                      <a href={toast.link.href} className="mt-1 inline-block text-xs font-medium underline underline-offset-2 opacity-80 hover:opacity-100">{toast.link.label}</a>
+                    )}
+                  </div>
                   <button type="button" onClick={() => dismissToast(toast.id)} className={`transition-colors ${style.closeClassName}`} aria-label="关闭提示">
                     <i className="fa-solid fa-xmark" aria-hidden="true" />
                   </button>

@@ -13,6 +13,11 @@ export type TaskLogEntry = {
   m: string
   /** 附加数据（已序列化截断） */
   d?: string
+  /**
+   * 展示类型（见 output-format.ts 的统一规范）：step 步骤标题、text 普通行、
+   * divider 分隔线、result 最终结果。缺省按 text 显示（存量记录、维护任务日志）。
+   */
+  kind?: 'step' | 'text' | 'divider' | 'result'
 }
 
 export type TaskRunStatus = 'running' | 'success' | 'failed' | 'interrupted'

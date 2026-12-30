@@ -87,6 +87,8 @@
 | 开关 | `Switch`（`@/components/ui/switch`） | 原生 checkbox 充当开关 |
 | 操作反馈 | `useAdminToast()`：成功 / 失败统一 toast | 行内 `role="status"` 文字作为唯一反馈 |
 | 耗时 / 日期格式 | `@/lib/format`（`formatDurationMs` 等） | 组件内再写格式化函数 |
+| 任务运行输出 | `TaskRunLog`（`@/components/admin/task-run-log`）：按 `src/lib/maintenance/output-format.ts` 的统一规范渲染，脚本输出用其中的行首标记（`==> ` 步骤、`!  ` 警告、`!! ` 错误） | 在页面里按任务类型分支渲染输出、给单个任务写专门的展示逻辑 |
+| 任务完成提醒 | `watchTaskRun()` + `TaskRunCompletionNotifier`（`@/components/admin/task-run-watch`） | 在各页面各自轮询任务状态并弹提示 |
 | Markdown 渲染 | 服务端 `markdownToHtml` + `.article-content` 容器 | 用 `<pre>` 直接显示 Markdown 原文 |
 | 服务端固定查询外部资源（带 TTL 缓存） | `createTtlCache`（`@/lib/services/ttl-cache`）：按 key 缓存、可选缓存失败、支持强制刷新 | 各自用 Map / 变量手写 TTL 缓存 |
 | 客户端“进入页面自动检查 + sessionStorage 保留上次结果” | `useUpdateCheck` / `requestUpdateCheck`（`@/components/admin/use-update-check`） | 在组件内手写 fetch + sessionStorage 读写 |

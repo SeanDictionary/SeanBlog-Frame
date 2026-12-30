@@ -139,7 +139,7 @@ export function ConfirmDialog({ open, title, message, confirmLabel = '确认', d
       maxWidth="sm"
       icon={danger ? <i className="fa-solid fa-triangle-exclamation text-red-600 dark:text-red-400" aria-hidden="true" /> : undefined}
       title={finalStep && requireReconfirm ? `再次确认：${title}` : title}
-      description={finalStep && requireReconfirm ? undefined : message}
+      description={finalStep && requireReconfirm ? <>操作将立即执行且不可撤销，确定继续吗？{message && <span className="mt-1.5 block">{message}</span>}</> : message}
       onClose={() => { onClose(); setStep(1) }}
       footer={(
         <>
@@ -150,9 +150,6 @@ export function ConfirmDialog({ open, title, message, confirmLabel = '确认', d
         </>
       )}
     >
-      {message && (finalStep && requireReconfirm
-        ? <p className="mt-3 text-sm leading-6 text-neutral-600 dark:text-neutral-400">操作将立即执行且不可撤销，确定继续吗？{message}</p>
-        : null)}
     </Dialog>
   )
 }

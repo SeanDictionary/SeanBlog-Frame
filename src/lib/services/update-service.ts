@@ -6,6 +6,7 @@
  * 本模块把这段输出原样追加到任务运行记录（MaintenanceTaskRun），因此刷新页面或
  * 应用重启后仍可在「任务历史」查看完整输出；运行状态由 updater 的退出码决定。
  */
+import { parseTaskOutput } from '@/lib/maintenance/output-format'
 import { readFileSync } from 'node:fs'
 
 import { getPrisma } from '@/lib/prisma'
@@ -33,7 +34,7 @@ export type UpdaterState = {
   nextOffset: number
 }
 
-type RunStats = { updaterRunId?: string; offset?: number; targetTag?: string; fromVersion?: string }
+type RunStats = { updaterRunId?: string; offset?: number; targetTag?: string; fromVersion?: string; remainder?: string }
 
 function readToken() {
   try {
@@ -124,10 +125,20 @@ export async function syncUpdateRun(runId: string) {
     return
   }
 
-  const nextLogs = state.log
-    ? [...logs, { t: new Date().toISOString(), level: 'info', m: state.log.slice(0, SYNC_CHUNK_LIMIT) }]
-    : logs
-  const nextStats = { ...stats, updaterRunId: state.id ?? stats.updaterRunId, offset: state.nextOffset }
+  // 按 output-format 的统一规范把原始输出逐行转换；不完整的末行留到下次续接
+  let whole = `${stats.remainder ?? ''}${state.log ?? ''}`
+  let truncated = false
+  if (whole.length > SYNC_CHUNK_LIMIT) {
+    // 单次同步有长度上限：只保留最近的部分，丢弃的部分记一条警告
+    whole = whole.slice(-SYNC_CHUNK_LIMIT)
+    truncated = true
+  }
+  const parsed = parseTaskOutput(whole)
+  const nextLogs = [
+    ...(truncated ? [{ t: new Date().toISOString(), level: 'warn', m: '输出过长，前面的部分未记录。' }] : []),
+    ...(parsed.entries.length ? [...logs, ...parsed.entries] : logs),
+  ]
+  const nextStats = { ...stats, updaterRunId: state.id ?? stats.updaterRunId, offset: state.nextOffset, remainder: parsed.remainder.slice(0, 4096) }
 
   if (!state.finishedAt) {
     await prisma.maintenanceTaskRun.update({ where: { id: runId }, data: { logs: nextLogs as never, logCount: nextLogs.length, stats: nextStats as never } })
@@ -171,6 +182,16 @@ async function finishRun(runId: string, status: 'success' | 'failed', summary: s
 export async function syncRunningUpdateRuns() {
   const running = await getPrisma().maintenanceTaskRun.findMany({ where: { status: 'running', taskKey: { in: Object.values(UPDATE_TASK_KEYS) } }, select: { id: true } })
   for (const run of running) await syncUpdateRun(run.id)
+}
+
+/** 当前进行中的更新 / 回退运行（用于弹窗显示“更新进行中”），没有则返回 null。 */
+export async function getActiveUpdateRun() {
+  const run = await getPrisma().maintenanceTaskRun.findFirst({
+    where: { status: 'running', taskKey: { in: Object.values(UPDATE_TASK_KEYS) } },
+    orderBy: { startedAt: 'desc' },
+    select: { id: true, taskKey: true, taskName: true },
+  })
+  return run ?? null
 }
 
 /** 供更新弹窗轮询：返回运行记录的原始输出（已同步部分）。 */
