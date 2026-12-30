@@ -21,6 +21,15 @@
 #   - 等待 /api/health 就绪；数据库迁移失败时应用以维护模式启动，脚本会提示回退命令
 #   - 打印版本变化、是否真的拉到新镜像、待运行的升级任务数、首次安装的管理员密码提示
 #   - 每次升级在 .seanblog/upgrade.log 留一行记录
+#
+# 输出规范（后台「任务」按此解析运行输出，改动输出函数时保持一致）：
+#   log  → `==> `  步骤标题        warn → `!  `  警告        die → `!! `  错误（随后退出）
+#   其余输出为普通文本；只含 = 的行显示为分隔线。
+#
+# 代理：
+#   服务器通过 HTTP 代理出网时，从登录环境读取 HTTPS_PROXY / HTTP_PROXY 并写入 .env；
+#   在后台一键更新（updater 容器内执行本脚本）时，回环地址的代理会自动换成
+#   host.docker.internal，代理需监听 Docker 网桥地址并允许局域网连接。
 
 set -euo pipefail
 
@@ -55,7 +64,7 @@ c_bold=$'\033[1m'; c_green=$'\033[32m'; c_yellow=$'\033[33m'; c_red=$'\033[31m';
 [ -t 1 ] || { c_bold=''; c_green=''; c_yellow=''; c_red=''; c_reset=''; }
 
 log() { printf '%s==>%s %s\n' "$c_bold" "$c_reset" "$*"; }
-warn() { printf '%s!!%s %s\n' "$c_yellow" "$c_reset" "$*"; }
+warn() { printf '%s! %s %s\n' "$c_yellow" "$c_reset" "$*"; }
 die() { printf '%s!!%s %s\n' "$c_red" "$c_reset" "$*" >&2; exit 1; }
 
 health_version() {
@@ -89,6 +98,23 @@ write_tag() {
   if [ -n "${HTTPS_PROXY:-}" ]; then persist_env HTTPS_PROXY "$HTTPS_PROXY"; fi
   if [ -n "${HTTP_PROXY:-}" ]; then persist_env HTTP_PROXY "$HTTP_PROXY"; fi
   if [ -n "${NO_PROXY:-}" ]; then persist_env NO_PROXY "$NO_PROXY"; fi
+  # updater 容器内 127.0.0.1 / localhost 指向容器自身：代理主机是回环地址时，
+  # 为容器单独记录一份指向宿主机的地址（host.docker.internal，由 compose 的 extra_hosts 解析）
+  if [ "${UPDATER_RUN:-}" != "1" ]; then
+    if [ -n "${HTTPS_PROXY:-}" ]; then persist_env UPDATER_HTTPS_PROXY "$(to_updater_proxy "$HTTPS_PROXY")"; fi
+    if [ -n "${HTTP_PROXY:-}" ]; then persist_env UPDATER_HTTP_PROXY "$(to_updater_proxy "$HTTP_PROXY")"; fi
+  fi
+}
+# 把代理地址中的回环主机替换为 host.docker.internal，其余原样返回
+to_updater_proxy() {
+  local scheme="${1%%://*}" rest="${1#*://}" hostport userinfo=""
+  hostport="${rest%%/*}"
+  # 去掉可能存在的用户名密码部分（user:pass@host:port）
+  case "$hostport" in *@*) userinfo="${hostport%%@*}@"; hostport="${hostport#*@}" ;; esac
+  case "$hostport" in
+    127.0.0.1:*|localhost:*|\[::1\]:*) printf '%s://%shost.docker.internal:%s' "$scheme" "$userinfo" "${hostport##*:}" ;;
+    *) printf '%s' "$1" ;;
+  esac
 }
 # 把 KEY=VALUE 写入 .env（已存在则替换），供后续 docker compose 命令沿用
 persist_env() {
@@ -122,7 +148,13 @@ ensure_compose() {
     rm -f "$tmp"
     echo "" >&2
     echo "!! 无法从 $RAW/$COMPOSE_FILE 下载 docker-compose.yml，已停止。" >&2
-    echo "   请检查服务器网络（raw.githubusercontent.com 是否可达）后重试。" >&2
+    if [ "${UPDATER_RUN:-}" = "1" ] && [ -n "${HTTPS_PROXY:-}" ]; then
+      echo "   当前在更新容器内通过代理 $HTTPS_PROXY 出网，但连不上代理。" >&2
+      echo "   代理若只监听 127.0.0.1，需要改为监听 Docker 网桥地址并允许局域网连接，" >&2
+      echo "   然后在部署目录执行 docker compose up -d updater 重试。" >&2
+    else
+      echo "   请检查服务器网络（raw.githubusercontent.com 是否可达）后重试。" >&2
+    fi
     exit 1
   fi
   if [ ! -f "$COMPOSE_FILE" ]; then

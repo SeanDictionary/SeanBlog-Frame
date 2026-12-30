@@ -81,10 +81,15 @@ services:
       # 部署目录在宿主机上的绝对路径（install.sh 写入 .env）：Docker 挂载的是宿主机路径，
       # updater 容器内执行备份时需要用它把备份目录挂进临时容器
       HOST_DEPLOY_DIR: ${HOST_DEPLOY_DIR:-}
-      # 服务器经代理出网时由 install.sh 写入 .env；updater 内的健康检查走 compose 服务名，必须排除在代理之外
-      HTTPS_PROXY: ${HTTPS_PROXY:-}
-      HTTP_PROXY: ${HTTP_PROXY:-}
-      NO_PROXY: localhost,127.0.0.1,db,app,updater,seanblog-db,${NO_PROXY:-}
+      # 服务器经代理出网时由 install.sh 写入 .env。容器内 127.0.0.1 指向容器自身，install.sh 会把
+      # 回环地址的代理换成 host.docker.internal 记为 UPDATER_*，这里优先使用它；updater 内的健康检查
+      # 走 compose 服务名，必须排除在代理之外
+      HTTPS_PROXY: ${UPDATER_HTTPS_PROXY:-${HTTPS_PROXY:-}}
+      HTTP_PROXY: ${UPDATER_HTTP_PROXY:-${HTTP_PROXY:-}}
+      NO_PROXY: localhost,127.0.0.1,host.docker.internal,db,app,updater,seanblog-db,${NO_PROXY:-}
+    # 让 updater 容器可以用 host.docker.internal 访问宿主机上的代理
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./:/deploy
